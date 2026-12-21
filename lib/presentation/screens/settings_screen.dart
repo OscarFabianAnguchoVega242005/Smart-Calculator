@@ -4,6 +4,7 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../../services/actualizaciones.dart';
 import '../app_theme.dart';
 
 /// Ajustes de la app: resumen de datos locales y borrado total.
@@ -118,6 +119,72 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(),
                 _infoRow(Icons.history, 'Cierres guardados', '$closingsCount'),
+              ],
+            ),
+          ),
+          const SizedBox(height: spaceXl),
+          _sectionTitle('ACTUALIZACIONES'),
+          Card(
+            child: Column(
+              children: <Widget>[
+                ListTile(
+                  leading: const Icon(
+                    Icons.system_update,
+                    color: mutedColor,
+                  ),
+                  title: const Text('Versión actual'),
+                  trailing: FutureBuilder<String>(
+                    future: Actualizaciones.versionActual(),
+                    builder:
+                        (BuildContext context, AsyncSnapshot<String> snap) {
+                      return Text(
+                        snap.data ?? '…',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      );
+                    },
+                  ),
+                ),
+                const Divider(),
+                ValueListenableBuilder<VersionPublicada?>(
+                  valueListenable: Actualizaciones.pendiente,
+                  builder: (
+                    BuildContext context,
+                    VersionPublicada? nueva,
+                    _,
+                  ) {
+                    return Padding(
+                      padding: const EdgeInsets.all(spaceLg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (nueva != null) ...<Widget>[
+                            Text(
+                              'Hay una versión nueva disponible: '
+                              '${nueva.version}',
+                              style: const TextStyle(
+                                color: accentColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: spaceSm),
+                          ],
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52),
+                              ),
+                              onPressed: () =>
+                                  Actualizaciones.revisionManual(context),
+                              icon: const Icon(Icons.system_update),
+                              label: const Text('Buscar actualizaciones'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),

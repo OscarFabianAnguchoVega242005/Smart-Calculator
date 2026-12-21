@@ -243,33 +243,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         successMessage: 'Datos eliminados.',
       );
 
-  /// Botón de actualizaciones del AppBar: con versión pendiente abre el
-  /// diálogo; sin ella hace revisión manual y avisa el resultado.
-  Future<void> _onUpdateButtonPressed() async {
-    final VersionPublicada? pendiente = Actualizaciones.pendiente.value;
-    if (pendiente != null) {
-      await Actualizaciones.mostrarDialogo(context, pendiente);
-      return;
-    }
-    final VersionPublicada? ultima = await Actualizaciones.ultimaPublicada();
-    if (!mounted) {
-      return;
-    }
-    if (ultima == null) {
-      _message('No se pudo comprobar. Revisa tu conexión a internet.');
-      return;
-    }
-    final String actual = await Actualizaciones.versionActual();
-    if (!mounted) {
-      return;
-    }
-    if (Actualizaciones.comparar(ultima.version, actual) > 0) {
-      Actualizaciones.pendiente.value = ultima;
-      await Actualizaciones.mostrarDialogo(context, ultima);
-    } else {
-      _message('Estás al día. Versión $actual');
-    }
-  }
+  /// Botón de actualizaciones del AppBar: delega en el servicio (la misma
+  /// revisión manual está disponible desde Ajustes).
+  Future<void> _onUpdateButtonPressed() =>
+      Actualizaciones.revisionManual(context);
 
   Future<void> _openSettings() async {
     await Navigator.of(context).push<void>(

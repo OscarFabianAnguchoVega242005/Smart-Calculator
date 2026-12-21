@@ -148,6 +148,30 @@ class Actualizaciones {
     return nueva;
   }
 
+  /// Revisión manual (botón del AppBar o Ajustes): si hay versión pendiente
+  /// abre su diálogo; si no, consulta GitHub una vez y avisa el resultado.
+  static Future<void> revisionManual(BuildContext context) async {
+    final VersionPublicada? estado = pendiente.value;
+    if (estado != null) {
+      await mostrarDialogo(context, estado);
+      return;
+    }
+    final VersionPublicada? ultima = await ultimaPublicada();
+    if (!context.mounted) return;
+    if (ultima == null) {
+      _avisar(context, 'No se pudo comprobar. Revisa tu conexión a internet.');
+      return;
+    }
+    final String actual = await versionActual();
+    if (!context.mounted) return;
+    if (comparar(ultima.version, actual) > 0) {
+      pendiente.value = ultima;
+      await mostrarDialogo(context, ultima);
+    } else {
+      _avisar(context, 'Estás al día. Versión $actual');
+    }
+  }
+
   static Future<void> abrirDescarga(BuildContext context) async {
     final ok = await launchUrl(
       Uri.parse(urlDescarga),
