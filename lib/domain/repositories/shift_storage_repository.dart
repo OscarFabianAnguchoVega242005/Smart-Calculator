@@ -69,4 +69,11 @@ abstract interface class ShiftStorageRepository {
   /// Reinicia el turno abierto (conserva historial). Si se pasa
   /// [newOpeningFloatCop], el turno nuevo abre con ese fondo.
   Future<CurrentShift> resetCurrentShift({int? newOpeningFloatCop});
+
+  /// Elimina un cierre del historial por id y persiste de inmediato.
+  Future<void> deleteClosing(int id);
+
+  /// Elimina **todos** los datos guardados en el dispositivo (turno actual
+  /// e historial completo). Acción irreversible; la UI debe confirmarla.
+  Future<void> clearAllData();
 }

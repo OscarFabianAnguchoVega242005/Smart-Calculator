@@ -12,6 +12,7 @@ import '../domain/repositories/shift_storage_repository.dart';
 abstract interface class KeyValueStore {
   Future<String?> getString(String key);
   Future<void> setString(String key, String value);
+  Future<void> remove(String key);
 }
 
 class SharedPreferencesKeyValueStore implements KeyValueStore {
@@ -33,6 +34,17 @@ class SharedPreferencesKeyValueStore implements KeyValueStore {
     if (!ok) {
       throw const ShiftStorageException(
         'No se pudo escribir el almacenamiento local.',
+      );
+    }
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    final SharedPreferences prefs = await _instance();
+    final bool ok = await prefs.remove(key);
+    if (!ok) {
+      throw const ShiftStorageException(
+        'No se pudo borrar el almacenamiento local.',
       );
     }
   }
@@ -192,6 +204,29 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
     );
     await _writeCurrent(fresh);
     return fresh;
+  }
+
+  @override
+  Future<void> deleteClosing(int id) async {
+    final List<ShiftSnapshot> history = await _readHistoryOrEmpty();
+    final List<ShiftSnapshot> remaining =
+        history.where((ShiftSnapshot s) => s.id != id).toList();
+    await _writeHistory(remaining);
+  }
+
+  @override
+  Future<void> clearAllData() async {
+    try {
+      await _store.remove(currentShiftKey);
+      await _store.remove(historyKey);
+    } on ShiftStorageException {
+      rethrow;
+    } catch (e) {
+      throw ShiftStorageException(
+        'No se pudieron eliminar los datos del dispositivo.',
+        cause: e,
+      );
+    }
   }
 
   Future<CurrentShift> _readCurrentOrEmpty() async {

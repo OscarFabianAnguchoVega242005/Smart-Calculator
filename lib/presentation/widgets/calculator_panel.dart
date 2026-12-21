@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/entities/shift.dart';
 import '../app_theme.dart';
+import '../formatting.dart';
 
 /// Calculadora rápida con transferencia en 1 toque al turno.
 ///
@@ -196,20 +197,37 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: <Widget>[
-          Text(
-            _expression.isEmpty
-                ? 'Toca los números para calcular'
-                : _expression,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: mutedColor, fontSize: 14),
+          Row(
+            children: <Widget>[
+              const Text(
+                'COP',
+                style: TextStyle(
+                  color: accentColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(width: spaceMd),
+              Expanded(
+                child: Text(
+                  _expression.isEmpty
+                      ? 'Toca los números para calcular'
+                      : groupThousandsInText(_expression),
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: mutedColor, fontSize: 14),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: spaceMd),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerRight,
             child: Text(
-              _display,
+              groupThousandsInText(_display),
               style: const TextStyle(
                 fontSize: 44,
                 fontWeight: FontWeight.w600,

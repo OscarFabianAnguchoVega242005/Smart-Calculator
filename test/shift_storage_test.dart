@@ -16,6 +16,11 @@ class _MemoryStore implements KeyValueStore {
   Future<void> setString(String key, String value) async {
     data[key] = value;
   }
+
+  @override
+  Future<void> remove(String key) async {
+    data.remove(key);
+  }
 }
 
 void main() {
@@ -247,6 +252,55 @@ void main() {
         store.data.containsKey(SharedPreferencesShiftRepository.historyKey),
         isTrue,
       );
+    });
+
+    test('deleteClosing elimina solo el cierre indicado y persiste', () async {
+      ShiftSnapshot snap(int id) => CurrentShift(
+            openingFloatCop: 10000,
+            noteCounts: <int, int>{
+              for (final int d in denominations) d: 0,
+            },
+            entries: const <LedgerEntry>[],
+          ).toSnapshot(id: id, createdAt: DateTime(2026, 1, 1));
+      await repo.saveClosing(snap(1));
+      await repo.saveClosing(snap(2));
+      await repo.deleteClosing(1);
+      final result = await repo.loadState();
+      expect(result.history.map((ShiftSnapshot s) => s.id), <int>[2]);
+      // Id inexistente: sin efecto colateral.
+      await repo.deleteClosing(99);
+      expect((await repo.loadState()).history, hasLength(1));
+    });
+
+    test('clearAllData borra turno e historial por completo', () async {
+      await repo.setOpeningFloat(50000);
+      await repo.addEntry(
+        kind: EntryKind.sale,
+        amountCop: 10000,
+        note: 'Venta',
+      );
+      final ShiftSnapshot snap = (await repo.loadState())
+          .currentShift
+          .toSnapshot(id: 7, createdAt: DateTime(2026, 1, 1));
+      await repo.saveClosing(snap);
+
+      await repo.clearAllData();
+
+      expect(
+        store.data.containsKey(
+          SharedPreferencesShiftRepository.currentShiftKey,
+        ),
+        isFalse,
+      );
+      expect(
+        store.data.containsKey(SharedPreferencesShiftRepository.historyKey),
+        isFalse,
+      );
+      final result = await repo.loadState();
+      expect(result.currentShift.openingFloatCop, 0);
+      expect(result.currentShift.entries, isEmpty);
+      expect(result.history, isEmpty);
+      expect(result.recoveredFromCorruption, isFalse);
     });
 
     test('reset sin fondo vuelve a apertura 0', () async {

@@ -14,6 +14,8 @@ import '../formatting.dart';
 import '../widgets/calculator_panel.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/kpi_card.dart';
+import 'settings_screen.dart';
+import '../widgets/shift_summary_card.dart';
 
 const List<String> _tabTitles = <String>[
   'Turno',
@@ -21,6 +23,16 @@ const List<String> _tabTitles = <String>[
   'Calculadora',
   'Cierres',
 ];
+
+/// Color de referencia de cada billete colombiano (solo visual).
+const Map<int, Color> _noteColors = <int, Color>{
+  2000: Color(0xFF5B9BD5),
+  5000: Color(0xFFB07A4F),
+  10000: Color(0xFFE5645F),
+  20000: Color(0xFFF0A04B),
+  50000: Color(0xFFA77BDB),
+  100000: Color(0xFF6DBE5A),
+};
 
 /// Pantalla principal: Turno / Movimientos / Calculadora / Cierres.
 ///
@@ -165,6 +177,56 @@ class _HomeScreenState extends State<HomeScreen> {
         successMessage: 'Movimiento eliminado',
       );
 
+  Future<void> _deleteClosing(ShiftSnapshot snapshot) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('¿Eliminar este cierre?'),
+        content: Text(
+          'Se eliminará el cierre del '
+          '${DateFormat('dd/MM/yyyy · HH:mm', 'es_CO').format(snapshot.createdAt)} '
+          'del historial. Esta acción no se puede deshacer.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: dangerColor),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    await _runMutation(
+      () => _repo.deleteClosing(snapshot.id),
+      successMessage: 'Cierre eliminado.',
+    );
+  }
+
+  Future<void> _clearAllData() => _runMutation(
+        () => _repo.clearAllData(),
+        successMessage: 'Datos eliminados.',
+      );
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => SettingsScreen(
+          currentEntriesCount: _shift.entries.length,
+          closingsCount: _history.length,
+          onClearAllData: _clearAllData,
+        ),
+      ),
+    );
+    await _refresh();
+  }
+
   Future<void> _saveClosing() async {
     final DateTime now = DateTime.now();
     final ShiftSnapshot snapshot = _shift.toSnapshot(
@@ -308,6 +370,17 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         backgroundColor: appBackground,
+        actions: <Widget>[
+          IconButton(
+            constraints: const BoxConstraints(
+              minWidth: minTouch,
+              minHeight: minTouch,
+            ),
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Ajustes',
+          ),
+        ],
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(),
@@ -456,43 +529,16 @@ class _HomeScreenState extends State<HomeScreen> {
   // --- Tab: Turno -------------------------------------------------------- //
 
   Widget _buildTallyTab() {
-    final String varianceTitle = _variance == 0
-        ? 'Diferencia · Exacto'
-        : _variance > 0
-            ? 'Diferencia · Sobra'
-            : 'Diferencia · Falta';
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(spaceLg),
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: KpiCard(
-                  title: 'Esperado',
-                  valueText: copFormat.format(_expected),
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(width: spaceSm),
-              Expanded(
-                child: KpiCard(
-                  title: 'Contado',
-                  valueText: copFormat.format(_counted),
-                  color: accentColor,
-                ),
-              ),
-              const SizedBox(width: spaceSm),
-              Expanded(
-                child: KpiCard(
-                  title: varianceTitle,
-                  valueText: copFormat.format(_variance.abs()),
-                  color: _variance == 0 ? accentColor : dangerColor,
-                ),
-              ),
-            ],
+          ShiftSummaryCard(
+            expectedCop: _expected,
+            countedCop: _counted,
+            varianceCop: _variance,
           ),
           const SizedBox(height: spaceMd),
           _sectionHeader(
@@ -572,6 +618,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildDenominationRow(int denomination) {
     final int count = _shift.noteCounts[denomination] ?? 0;
+    final Color noteColor = _noteColors[denomination] ?? accentColor;
+    final bool hasNotes = count > 0;
     return Container(
       margin: const EdgeInsets.only(bottom: spaceSm),
       padding: const EdgeInsets.symmetric(
@@ -581,12 +629,23 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: appSurface,
         borderRadius: BorderRadius.circular(radiusMd),
-        border: Border.all(color: hairlineBorder),
+        border: Border.all(
+          color: hasNotes ? noteColor.withValues(alpha: 0.55) : hairlineBorder,
+        ),
       ),
       child: Row(
         children: <Widget>[
+          Container(
+            width: 4,
+            height: 28,
+            decoration: BoxDecoration(
+              color: noteColor,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: spaceSm),
           SizedBox(
-            width: 76,
+            width: 64,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -655,10 +714,13 @@ class _HomeScreenState extends State<HomeScreen> {
               alignment: Alignment.centerRight,
               child: Text(
                 copFormat.format(denomination * count),
-                style: const TextStyle(
-                  color: mutedColor,
+                style: TextStyle(
+                  color: hasNotes ? Colors.white : mutedColor,
                   fontSize: 13,
-                  fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                  fontWeight: hasNotes ? FontWeight.w600 : FontWeight.w400,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
                 ),
               ),
             ),
@@ -875,6 +937,30 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _varianceChip(int variance) {
+    final bool exact = variance == 0;
+    final Color color = exact ? accentColor : dangerColor;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        exact
+            ? 'Exacto'
+            : variance > 0
+                ? 'Sobra'
+                : 'Falta',
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
   Widget _buildClosingCard(ShiftSnapshot snapshot) {
     final String summary = formatClosingSummary(snapshot);
     final bool exact = snapshot.varianceCop == 0;
@@ -908,10 +994,29 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              DateFormat('EEEE d MMM · HH:mm', 'es_CO')
-                  .format(snapshot.createdAt),
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    DateFormat('EEEE d MMM · HH:mm', 'es_CO')
+                        .format(snapshot.createdAt),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const SizedBox(width: spaceSm),
+                _varianceChip(snapshot.varianceCop),
+                const SizedBox(width: spaceXs),
+                IconButton(
+                  constraints: const BoxConstraints(
+                    minWidth: minTouch,
+                    minHeight: minTouch,
+                  ),
+                  onPressed: () => _deleteClosing(snapshot),
+                  icon: const Icon(Icons.delete_outline),
+                  color: dangerColor,
+                  tooltip: 'Eliminar cierre',
+                ),
+              ],
             ),
             const SizedBox(height: spaceSm),
             const Divider(),
@@ -991,7 +1096,9 @@ class _AmountDialogState extends State<_AmountDialog> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: '${widget.initialValue}');
+    _controller = TextEditingController(
+      text: formatThousands(widget.initialValue),
+    );
   }
 
   @override
@@ -1004,7 +1111,7 @@ class _AmountDialogState extends State<_AmountDialog> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    widget.onSubmit(int.parse(_controller.text));
+    widget.onSubmit(parseThousands(_controller.text)!);
     Navigator.pop(context);
   }
 
@@ -1020,15 +1127,15 @@ class _AmountDialogState extends State<_AmountDialog> {
           keyboardType: TextInputType.number,
           textInputAction: TextInputAction.done,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-          inputFormatters: <TextInputFormatter>[
-            FilteringTextInputFormatter.digitsOnly,
+          inputFormatters: const <TextInputFormatter>[
+            ThousandsSeparatorFormatter(),
           ],
           decoration: const InputDecoration(
             labelText: 'Monto en pesos',
             prefixText: r'$ ',
           ),
           validator: (String? value) {
-            final int? parsed = int.tryParse(value ?? '');
+            final int? parsed = parseThousands(value ?? '');
             if (parsed == null ||
                 parsed < widget.min ||
                 parsed > maxAmountCop) {
@@ -1088,7 +1195,7 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    final int amount = int.parse(_amountController.text);
+    final int amount = parseThousands(_amountController.text)!;
     final String note = _noteController.text.trim();
     Navigator.pop(context);
     widget.onSubmit(amount, note);
@@ -1111,15 +1218,15 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.next,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-              inputFormatters: <TextInputFormatter>[
-                FilteringTextInputFormatter.digitsOnly,
+              inputFormatters: const <TextInputFormatter>[
+                ThousandsSeparatorFormatter(),
               ],
               decoration: const InputDecoration(
                 labelText: 'Monto en pesos',
                 prefixText: r'$ ',
               ),
               validator: (String? value) {
-                final int? parsed = int.tryParse(value ?? '');
+                final int? parsed = parseThousands(value ?? '');
                 if (parsed == null || parsed < 1 || parsed > maxAmountCop) {
                   return 'Monto requerido (1 a 1.000 millones).';
                 }
