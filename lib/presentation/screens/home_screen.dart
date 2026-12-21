@@ -2,6 +2,8 @@
 // como deprecado hacia un paquete inexistente en Flutter estable;
 // se mantiene la importacion estandar.
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../domain/entities/shift.dart';
 import '../../domain/repositories/shift_storage_repository.dart';
+import '../../services/actualizaciones.dart';
 import '../app_theme.dart';
 import '../formatting.dart';
 import '../widgets/calculator_panel.dart';
@@ -48,7 +51,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _tab = 0;
   bool _loading = true;
   String? _error;
@@ -56,6 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _bannerDismissed = false;
   CurrentShift _shift = CurrentShift.empty();
   List<ShiftSnapshot> _history = <ShiftSnapshot>[];
+  Timer? _timerActualizaciones;
 
   ShiftStorageRepository get _repo => widget.repository;
 
@@ -69,6 +73,31 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadInitial();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Actualizaciones.verificarAlIniciar(context);
+      }
+    });
+    _timerActualizaciones = Timer.periodic(const Duration(hours: 1), (_) {
+      if (mounted) {
+        Actualizaciones.verificarAlIniciar(context);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      Actualizaciones.verificarAlIniciar(context);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timerActualizaciones?.cancel();
+    super.dispose();
   }
 
   /// Carga inicial sin `setState` síncrono en `initState`: los valores por
@@ -213,6 +242,34 @@ class _HomeScreenState extends State<HomeScreen> {
         () => _repo.clearAllData(),
         successMessage: 'Datos eliminados.',
       );
+
+  /// Botón de actualizaciones del AppBar: con versión pendiente abre el
+  /// diálogo; sin ella hace revisión manual y avisa el resultado.
+  Future<void> _onUpdateButtonPressed() async {
+    final VersionPublicada? pendiente = Actualizaciones.pendiente.value;
+    if (pendiente != null) {
+      await Actualizaciones.mostrarDialogo(context, pendiente);
+      return;
+    }
+    final VersionPublicada? ultima = await Actualizaciones.ultimaPublicada();
+    if (!mounted) {
+      return;
+    }
+    if (ultima == null) {
+      _message('No se pudo comprobar. Revisa tu conexión a internet.');
+      return;
+    }
+    final String actual = await Actualizaciones.versionActual();
+    if (!mounted) {
+      return;
+    }
+    if (Actualizaciones.comparar(ultima.version, actual) > 0) {
+      Actualizaciones.pendiente.value = ultima;
+      await Actualizaciones.mostrarDialogo(context, ultima);
+    } else {
+      _message('Estás al día. Versión $actual');
+    }
+  }
 
   Future<void> _openSettings() async {
     await Navigator.of(context).push<void>(
@@ -371,6 +428,25 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         backgroundColor: appBackground,
         actions: <Widget>[
+          ValueListenableBuilder<VersionPublicada?>(
+            valueListenable: Actualizaciones.pendiente,
+            builder: (BuildContext context, VersionPublicada? nueva, _) {
+              return IconButton(
+                constraints: const BoxConstraints(
+                  minWidth: minTouch,
+                  minHeight: minTouch,
+                ),
+                onPressed: _onUpdateButtonPressed,
+                tooltip: 'Buscar actualizaciones',
+                icon: Badge(
+                  isLabelVisible: nueva != null,
+                  backgroundColor: dangerColor,
+                  smallSize: 10,
+                  child: const Icon(Icons.system_update),
+                ),
+              );
+            },
+          ),
           IconButton(
             constraints: const BoxConstraints(
               minWidth: minTouch,

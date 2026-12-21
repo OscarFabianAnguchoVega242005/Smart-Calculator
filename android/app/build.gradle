@@ -10,6 +10,18 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
+// La clave de firma es la misma de SmartTank (key.properties fuera de git).
+// Solo se exige al construir un release: el debug sigue funcionando sin ella.
+gradle.taskGraph.whenReady { taskGraph ->
+    boolean isReleaseBuild = taskGraph.allTasks.any {
+        it.name.toLowerCase().contains('release')
+    }
+    if (isReleaseBuild && !keystorePropertiesFile.exists()) {
+        throw new GradleException(
+            'Falta android/key.properties con la clave de firma (la misma de SmartTank)')
+    }
+}
+
 android {
     namespace 'com.devpro.smartcalculator'
     compileSdk flutter.compileSdkVersion
@@ -34,8 +46,7 @@ android {
     }
     buildTypes {
         release {
-            if (keystorePropertiesFile.exists()) signingConfig signingConfigs.release
-            else signingConfig signingConfigs.debug // Solo para compilación local; no distribuir como release.
+            signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
         }
@@ -48,3 +59,8 @@ kotlin {
 }
 
 flutter { source '../..' }
+
+dependencies {
+    // FileProvider para entregar el APK de una actualización al instalador.
+    implementation 'androidx.core:core:1.13.1'
+}

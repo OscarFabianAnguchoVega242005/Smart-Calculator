@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Único acceso a red: consultar GitHub Releases y descargar el APK
+         de actualización. La app sigue funcionando igual sin internet. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Instalar actualizaciones descargadas desde la app -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="Smart Calculator"
         android:name="${applicationName}"
@@ -19,6 +24,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Entrega el APK descargado al instalador de Android. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.actualizaciones"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_actualizacion" />
+        </provider>
         <meta-data android:name="flutterEmbedding" android:value="2" />
     </application>
+    <!-- Abrir la página de releases en el navegador (url_launcher). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+    </queries>
 </manifest>
