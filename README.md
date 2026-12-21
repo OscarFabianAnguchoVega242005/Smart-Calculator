@@ -12,29 +12,41 @@ App Flutter offline-first para el turno de caja de un comercio colombiano. Regis
 - `flutter test`
 - `flutter run`
 
-El APK release se genera con `flutter build apk --release`. Sin `key.properties`, el Gradle usa firma debug **solo para compilación local**, no es apta para distribución. Para publicar, configura la firma release de abajo primero.
+El APK release se genera con `flutter build apk --release`. Sin `android/key.properties` ese build **falla a propósito** con un mensaje claro (la clave es la misma de SmartTank); el debug (`flutter run`) sigue funcionando sin ella.
 
-## Firma release y GitHub Releases
+## Firma release (misma clave que SmartTank)
 
-1. Genera o recibe el keystore de distribución alineado con SmartTank. Si ya existe, **reutiliza exactamente ese keystore y alias** para preservar continuidad de firma. Guárdalo fuera del repo, con backup cifrado y acceso restringido. Un keystore perdido no puede reconstruirse.
-2. Crea `android/key.properties` local (no se versiona):
+1. Smart Calculator se firma con **exactamente la misma clave que SmartTank**, para poder instalar actualizaciones encima sin perder datos. La configuración local ya está hecha: `android/key.properties` (copia del de SmartTank, fuera de git) apunta a un `.jks` que vive **fuera de este repositorio**, con respaldo en la carpeta `firma` de SmartTank. Un keystore perdido no puede reconstruirse: mantenlo con backup cifrado y acceso restringido.
+2. Formato esperado de `android/key.properties` (no se versiona; nunca pegues sus valores reales en issues, logs ni commits):
 
 ```properties
 storePassword=REEMPLAZAR_LOCALMENTE
 keyPassword=REEMPLAZAR_LOCALMENTE
 keyAlias=REEMPLAZAR_LOCALMENTE
-storeFile=C:/ruta/segura/externa/al/repo/smarttank-release.jks
+storeFile=RUTA_ABSOLUTA_FUERA_DEL_REPO
 ```
 
-3. Comprueba que el archivo existe, revisa que `key.properties` y el `.jks` NO se incluyan en el commit, y ejecuta `flutter clean; flutter pub get; flutter build apk --release`.
-4. APK firmado: `build/app/outputs/flutter-apk/app-release.apk`. Verifica antes de distribuir con `apksigner verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk` y compara el certificado SHA-256 con el de SmartTank.
-5. Crea un tag/versionado y adjunta el APK a GitHub Releases. No publiques el keystore ni contraseñas en el repositorio, issues, logs, artefactos o release. En GitHub Actions usa Secrets, minimiza permisos y no imprimas propiedades.
+3. Comprueba que el archivo existe y que `git status` no lo lista (está en `.gitignore`, junto con `*.jks`/`*.keystore`), y ejecuta `flutter clean; flutter pub get; flutter build apk --release`.
+4. APK firmado: `build/app/outputs/flutter-apk/app-release.apk`. Huella SHA-256 del certificado (pública, es el valor de la variable `APK_CERT_SHA256` del repo): `7b295a74daa0e4b0261784914e74daf43a3c2e9ab6d905580a37304fdd1fdf9d` — idéntica a la del APK de SmartTank. Verifica con `apksigner verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk`.
+5. No publiques el keystore ni contraseñas en el repositorio, issues, logs, artefactos o releases. En GitHub Actions usa Secrets/vars, minimiza permisos y no imprimas propiedades.
 
-Gradle carga propiedades opcionales de `android/key.properties`; la configuración release está en `android/app/build.gradle`. El keystore y las credenciales no se incluyen en el proyecto.
+Gradle lee `android/key.properties` si existe; la configuración está en `android/app/build.gradle`. Sin esa clave, cualquier tarea de release aborta antes de compilar.
+
+## Actualizaciones dentro de la app
+
+La app consulta **GitHub Releases de este mismo repo (público)** — `GET /repos/OscarFabianAnguchoVega242005/Smart-Calculator/releases/latest` — al abrir, al volver a primer plano y cada hora (mínimo 10 min entre consultas, timeout 10 s). Si hay versión nueva: punto rojo en el botón de actualizar del AppBar y diálogo *“Smart Calculator X.Y.Z disponible”* como máximo una vez al día por versión. La descarga va con barra de progreso a la caché interna, se verifica contra el SHA-256 publicado en la release (campo `digest` del asset), el paquete y la firma, y recién ahí se abre el instalador de Android instalando **encima** de la app actual (datos conservados). Sin red o ante cualquier fallo: silencio total al abrir (la app es offline-first) y, si la descarga falla, ofrece abrir la página de releases. Constantes centralizadas en `lib/services/actualizaciones.dart` (dueño/repo, asset `SmartCalculator.apk`, canal `smartcalculator/instalador`).
+
+**Publicar una versión nueva:**
+
+1. Sube `version` en `pubspec.yaml` (p. ej. `1.0.1+2`): el `versionName` es el que compara la app y el `versionCode` (tras el `+`) debe aumentar siempre.
+2. `flutter build apk --release`, renombra el APK a `SmartCalculator.apk`.
+3. Crea en GitHub Releases la etiqueta `vX.Y.Z`, título `Smart Calculator X.Y.Z` y adjunta `SmartCalculator.apk`.
+4. El workflow `.github/workflows/sync-apk-version.yml` valida el paquete (`com.devpro.smartcalculator`), sincroniza el título con el `versionName` del APK, verifica SHA-256 y certificado contra la variable `APK_CERT_SHA256`, y publica `SmartCalculator.apk.sha256`.
+5. El repo debe seguir **público** (la consulta es anónima). Si algún día vuelve a privado, hay que mover las constantes a un repo público de descargas.
 
 ## Privacidad y seguridad
 
-- Sin telemetría, analytics, login, permisos de red ni sincronización en nube. Los datos del turno y cierres se guardan como JSON versionado en las preferencias compartidas del dispositivo, sin base de datos ni cifrado a nivel de aplicación.
+- Sin telemetría, analytics, login ni sincronización de datos en nube. Único permiso de red: `INTERNET`, usado **solo** para consultar las releases públicas de GitHub y descargar el APK de actualización (siempre por HTTPS, `usesCleartextTraffic="false"`); `REQUEST_INSTALL_PACKAGES` sirve únicamente para abrir el instalador de esa actualización ya verificada. Sin red, la app funciona igual. Los datos del turno y cierres se guardan como JSON versionado en las preferencias compartidas del dispositivo, sin base de datos ni cifrado a nivel de aplicación.
 - Mantén actualizado el dispositivo y protégelo con bloqueo de pantalla; borra datos de la app si lo entregas a otra persona. El compartir cierre usa el selector nativo del sistema y solo transmite cuando el usuario elige una app/contacto.
 - Entradas validadas: montos entre 0 y 1.000.000.000 COP; conteos entre 0 y 100.000 por denominación; solo denominaciones COP configuradas.
 - No ingresar información personal de clientes en notas. El APK firmado es código ejecutable: compártelo solo en un canal confiable y verifica el certificado.
@@ -45,10 +57,11 @@ Gradle carga propiedades opcionales de `android/key.properties`; la configuraci�
 - `lib/domain/entities/shift.dart`: entidades JSON (turno, movimientos, cierres), límites y conciliación pura en enteros COP.
 - `lib/domain/repositories/shift_storage_repository.dart`: abstracción `ShiftStorageRepository`; la UI nunca toca claves crudas.
 - `lib/data/shared_preferences_shift_repository.dart`: implementación device-only con JSON versionado en `shared_preferences` (`smart_calc_current_shift_v1`, `smart_calc_history_v1`); JSON corrupto cae a turno vacío con marca de recuperación.
-- `lib/presentation/`: tema oscuro, pantalla de cuatro tabs (Turno, Movimientos, Calculadora, Cierres) y widgets (calculadora con envío en 1 toque, estados Loading/Empty/Error/Success).
+- `lib/services/actualizaciones.dart`: búsqueda de versión nueva en GitHub Releases, descarga con progreso, verificación SHA-256/paquete/firma y diálogo de instalación (canal nativo `smartcalculator/instalador`).
+- `lib/presentation/`: tema oscuro, pantalla de cuatro tabs (Turno, Movimientos, Calculadora, Cierres), ajustes con borrado total, widgets (calculadora con envío en 1 toque y punto de miles, tarjeta resumen, estados Loading/Empty/Error/Success).
 - `lib/main.dart`: punto de entrada mínimo.
-- `test/reconciliation_test.dart` y `test/shift_storage_test.dart`: conciliación, persistencia inmediata, respaldo ante corrupción y formato de cierre WhatsApp.
+- `test/reconciliation_test.dart`, `test/shift_storage_test.dart`, `test/formatting_test.dart`, `test/actualizaciones_test.dart` y `test/settings_screen_test.dart`: conciliación, persistencia inmediata, respaldo ante corrupción, formato de cierre WhatsApp, punto de miles, versiones/actualizaciones y ajustes.
 
 ## Limitaciones conocidas
 
-No hay sincronización entre dispositivos ni múltiples turnos abiertos simultáneamente; el flujo de nuevo turno borra los movimientos activos, conservando los cierres. Antes de publicar en Play Store, revisar firma final, accesibilidad en dispositivo objetivo, política de privacidad de distribución y pruebas de instalación en Android real.
+No hay sincronización entre dispositivos ni múltiples turnos abiertos simultáneamente; el flujo de nuevo turno borra los movimientos activos, conservando los cierres. Las actualizaciones dentro de la app dependen de que este repositorio siga público y de publicar cada release con su `SmartCalculator.apk` (ver *Actualizaciones dentro de la app*); el flujo completo de descarga e instalación encima queda por probar contra la primera release publicada. Antes de publicar en Play Store, revisar firma final, accesibilidad en dispositivo objetivo, política de privacidad de distribución y pruebas de instalación en Android real.
