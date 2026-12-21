@@ -4,6 +4,7 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../../domain/entities/shift.dart';
 import '../app_theme.dart';
 import '../formatting.dart';
 
@@ -12,37 +13,39 @@ import '../formatting.dart';
 class ShiftSummaryCard extends StatelessWidget {
   const ShiftSummaryCard({
     super.key,
-    required this.expectedCop,
-    required this.countedCop,
-    required this.varianceCop,
+    required this.currency,
+    required this.expected,
+    required this.counted,
+    required this.variance,
   });
 
-  final int expectedCop;
-  final int countedCop;
-  final int varianceCop;
+  final CurrencyConfig currency;
+  final int expected;
+  final int counted;
+  final int variance;
 
   @override
   Widget build(BuildContext context) {
-    final bool exact = varianceCop == 0;
+    final bool exact = variance == 0;
     final Color varianceColor = exact ? accentColor : dangerColor;
     final String varianceTitle = exact
         ? 'Diferencia · Exacto'
-        : varianceCop > 0
+        : variance > 0
             ? 'Diferencia · Sobra'
             : 'Diferencia · Falta';
     final IconData varianceIcon = exact
         ? Icons.check_circle_outline
-        : varianceCop > 0
+        : variance > 0
             ? Icons.trending_up
             : Icons.trending_down;
-    final double progress = expectedCop > 0
-        ? (countedCop / expectedCop).clamp(0.0, 1.0).toDouble()
-        : (countedCop > 0 ? 1.0 : 0.0);
+    final double progress = expected > 0
+        ? (counted / expected).clamp(0.0, 1.0).toDouble()
+        : (counted > 0 ? 1.0 : 0.0);
 
     return Semantics(
-      label: 'Esperado ${copFormat.format(expectedCop)}. '
-          'Contado ${copFormat.format(countedCop)}. '
-          '$varianceTitle ${copFormat.format(varianceCop.abs())}.',
+      label: 'Esperado ${formatMoney(expected, currency)}. '
+          'Contado ${formatMoney(counted, currency)}. '
+          '$varianceTitle ${formatMoney(variance.abs(), currency)}.',
       excludeSemantics: true,
       child: Container(
         width: double.infinity,
@@ -74,7 +77,7 @@ class ShiftSummaryCard extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                copFormat.format(expectedCop),
+                formatMoney(expected, currency),
                 style: const TextStyle(
                   fontSize: 38,
                   fontWeight: FontWeight.w700,
@@ -99,7 +102,7 @@ class ShiftSummaryCard extends StatelessWidget {
                 Expanded(
                   child: _Stat(
                     label: 'Contado',
-                    value: copFormat.format(countedCop),
+                    value: formatMoney(counted, currency),
                     color: accentColor,
                   ),
                 ),
@@ -107,7 +110,7 @@ class ShiftSummaryCard extends StatelessWidget {
                 Expanded(
                   child: _Stat(
                     label: varianceTitle,
-                    value: copFormat.format(varianceCop.abs()),
+                    value: formatMoney(variance.abs(), currency),
                     color: varianceColor,
                     icon: varianceIcon,
                   ),

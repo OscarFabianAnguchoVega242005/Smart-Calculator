@@ -15,15 +15,20 @@ import '../formatting.dart';
 class CalculatorPanel extends StatefulWidget {
   const CalculatorPanel({
     super.key,
+    required this.currencyConfig,
     required this.onTransfer,
     required this.onOpening,
   });
 
-  /// `(kind, amountCop)` — venta o compra ya validada (>= 1 COP).
-  final void Function(EntryKind kind, int amountCop) onTransfer;
+  /// Moneda configurada: el display agrupa en unidades principales y las
+  /// transferencias salen en unidades menores (centavos).
+  final CurrencyConfig currencyConfig;
 
-  /// `(amountCop)` — fondo inicial (>= 0 COP).
-  final void Function(int amountCop) onOpening;
+  /// `(kind, amount)` — venta o compra ya validada (>= 1 unidad menor).
+  final void Function(EntryKind kind, int amount) onTransfer;
+
+  /// `(amount)` — fondo inicial (>= 0 unidades menores).
+  final void Function(int amount) onOpening;
 
   @override
   State<CalculatorPanel> createState() => _CalculatorPanelState();
@@ -105,7 +110,7 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
       }
       out = first ~/ second;
     }
-    if (out.abs() > maxAmountCop) {
+    if (out.abs() > maxAmount) {
       _expression = 'Resultado fuera de rango';
       return;
     }
@@ -117,7 +122,7 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
   }
 
   bool get _canTransfer =>
-      _result != null && _result! >= 1 && _result! <= maxAmountCop;
+      _result != null && _result! >= 1 && _result! <= maxAmount;
   bool get _canSetOpening => _result != null && _result! >= 0;
 
   @override
@@ -199,9 +204,9 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Text(
-                'COP',
-                style: TextStyle(
+              Text(
+                widget.currencyConfig.isoCode,
+                style: const TextStyle(
                   color: accentColor,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -213,7 +218,7 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
                 child: Text(
                   _expression.isEmpty
                       ? 'Toca los números para calcular'
-                      : groupThousandsInText(_expression),
+                      : groupMinorInText(_expression, widget.currencyConfig),
                   textAlign: TextAlign.right,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -227,7 +232,10 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerRight,
             child: Text(
-              groupThousandsInText(_display),
+              minorToMajorText(
+                int.tryParse(_display) ?? 0,
+                widget.currencyConfig,
+              ),
               style: const TextStyle(
                 fontSize: 44,
                 fontWeight: FontWeight.w600,

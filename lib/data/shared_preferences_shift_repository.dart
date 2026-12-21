@@ -52,10 +52,13 @@ class SharedPreferencesKeyValueStore implements KeyValueStore {
 
 /// Persistencia device-only sin base de datos.
 ///
-/// Guarda dos cadenas JSON versionadas en `shared_preferences`:
+/// Guarda cadenas JSON versionadas en `shared_preferences`:
 /// - `smart_calc_current_shift_v1`: turno abierto (fondo, movimientos,
-///   conteo de billetes y monedas).
-/// - `smart_calc_history_v1`: lista de cierres guardados.
+///   conteo de billetes y monedas, moneda embebida desde el esquema v2;
+///   el JSON legacy v1 en COP se sigue leyendo).
+/// - `smart_calc_history_v1`: lista de cierres guardados (cada uno con su
+///   propia moneda).
+/// - `smart_calc_currency_config_v1`: moneda configurada por el usuario.
 ///
 /// JSON ausente -> turno vacío limpio. JSON corrupto -> turno vacío limpio
 /// con marca de recuperación (sin crashear). Falla de escritura/lectura del
@@ -68,6 +71,7 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
 
   static const String currentShiftKey = 'smart_calc_current_shift_v1';
   static const String historyKey = 'smart_calc_history_v1';
+  static const String currencyConfigKey = 'smart_calc_currency_config_v1';
 
   final KeyValueStore _store;
 
@@ -75,9 +79,11 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
   Future<ShiftLoadResult> loadState() async {
     final String? currentRaw;
     final String? historyRaw;
+    final String? configRaw;
     try {
       currentRaw = await _store.getString(currentShiftKey);
       historyRaw = await _store.getString(historyKey);
+      configRaw = await _store.getString(currencyConfigKey);
     } catch (e) {
       throw ShiftStorageException(
         'No se pudo leer el almacenamiento local.',
@@ -86,10 +92,22 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
     }
 
     bool recovered = false;
-    CurrentShift current = CurrentShift.empty();
+    CurrencyConfig currencyConfig = CurrencyConfig.cop;
+    if (configRaw != null) {
+      try {
+        currencyConfig = _decodeConfigStrict(configRaw);
+      } on FormatException {
+        recovered = true;
+      }
+    }
+
+    CurrentShift current = CurrentShift.empty(currency: currencyConfig);
     if (currentRaw != null) {
       try {
-        current = _decodeCurrent(currentRaw);
+        current = _decodeCurrent(
+          currentRaw,
+          fallbackCurrency: currencyConfig,
+        );
       } on FormatException {
         recovered = true;
       }
@@ -109,6 +127,7 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
       // Más reciente primero, igual que el ORDER BY created_at DESC legacy.
       // El almacenamiento conserva orden de inserción; solo se invierte aquí.
       history: history.reversed.toList(),
+      currencyConfig: currencyConfig,
       recoveredFromCorruption: recovered,
     );
   }
@@ -122,10 +141,10 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
   @override
   Future<LedgerEntry> addEntry({
     required EntryKind kind,
-    required int amountCop,
+    required int amount,
     required String note,
   }) async {
-    if (amountCop < 1 || amountCop > maxAmountCop) {
+    if (amount < 1 || amount > maxAmount) {
       throw ArgumentError('Monto inválido.');
     }
     final CurrentShift current = await _readCurrentOrEmpty();
@@ -139,7 +158,7 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
     final LedgerEntry entry = LedgerEntry(
       id: id,
       kind: kind,
-      amountCop: amountCop,
+      amount: amount,
       note: note.trim().isEmpty
           ? (kind == EntryKind.sale ? 'Venta rápida' : 'Compra rápida')
           : note.trim(),
@@ -160,28 +179,28 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
   }
 
   @override
-  Future<void> setOpeningFloat(int amountCop) async {
-    _requireMoney(amountCop, 'Fondo inicial');
+  Future<void> setOpeningFloat(int amount) async {
+    _requireMoney(amount, 'Fondo inicial');
     final CurrentShift current = await _readCurrentOrEmpty();
-    await _writeCurrent(current.copyWith(openingFloatCop: amountCop));
+    await _writeCurrent(current.copyWith(openingFloat: amount));
   }
 
   @override
-  Future<void> setCoins(int amountCop) async {
-    _requireMoney(amountCop, 'Monedas');
+  Future<void> setCoins(int amount) async {
+    _requireMoney(amount, 'Monedas');
     final CurrentShift current = await _readCurrentOrEmpty();
-    await _writeCurrent(current.copyWith(coinsCop: amountCop));
+    await _writeCurrent(current.copyWith(coins: amount));
   }
 
   @override
   Future<void> setNoteCount(int denomination, int count) async {
-    if (!denominations.contains(denomination)) {
-      throw ArgumentError('Denominación COP no válida.');
+    final CurrentShift current = await _readCurrentOrEmpty();
+    if (!current.currency.denominations.contains(denomination)) {
+      throw ArgumentError('Denominación no válida para la moneda actual.');
     }
     if (count < 0 || count > maxNoteCount) {
       throw ArgumentError('Conteo fuera del rango permitido.');
     }
-    final CurrentShift current = await _readCurrentOrEmpty();
     final Map<int, int> counts = Map<int, int>.from(current.noteCounts);
     counts[denomination] = count;
     await _writeCurrent(current.copyWith(noteCounts: counts));
@@ -196,12 +215,13 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
   }
 
   @override
-  Future<CurrentShift> resetCurrentShift({int? newOpeningFloatCop}) async {
-    final int opening = newOpeningFloatCop ?? 0;
+  Future<CurrentShift> resetCurrentShift({int? newOpeningFloat}) async {
+    final int opening = newOpeningFloat ?? 0;
     _requireMoney(opening, 'Fondo inicial');
-    final CurrentShift fresh = CurrentShift.empty().copyWith(
-      openingFloatCop: opening,
-    );
+    final CurrentShift current = await _readCurrentOrEmpty();
+    final CurrentShift fresh = CurrentShift.empty(
+      currency: current.currency,
+    ).copyWith(openingFloat: opening);
     await _writeCurrent(fresh);
     return fresh;
   }
@@ -219,6 +239,7 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
     try {
       await _store.remove(currentShiftKey);
       await _store.remove(historyKey);
+      await _store.remove(currencyConfigKey);
     } on ShiftStorageException {
       rethrow;
     } catch (e) {
@@ -226,6 +247,48 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
         'No se pudieron eliminar los datos del dispositivo.',
         cause: e,
       );
+    }
+  }
+
+  @override
+  Future<void> saveCurrencyConfig(CurrencyConfig config) async {
+    if (config.denominations.isEmpty) {
+      throw ArgumentError('La moneda necesita al menos una denominación.');
+    }
+    await _writeConfig(config);
+    final CurrentShift current = await _readCurrentOrEmpty();
+    if (config.isoCode != current.currency.isoCode) {
+      // Cambio de moneda: el turno se reinicia vacío en la moneda nueva.
+      // El historial se conserva (cada cierre guarda su propia moneda).
+      await _writeCurrent(CurrentShift.empty(currency: config));
+      return;
+    }
+    // Misma moneda, nuevas denominaciones: remapear el conteo.
+    final Map<int, int> remapped = <int, int>{
+      for (final int d in config.denominations) d: current.noteCounts[d] ?? 0,
+    };
+    await _writeCurrent(
+      current.copyWith(currency: config, noteCounts: remapped),
+    );
+  }
+
+  Future<CurrencyConfig> _readCurrencyOrDefault() async {
+    final String? raw;
+    try {
+      raw = await _store.getString(currencyConfigKey);
+    } catch (e) {
+      throw ShiftStorageException(
+        'No se pudo leer el almacenamiento local.',
+        cause: e,
+      );
+    }
+    if (raw == null) {
+      return CurrencyConfig.cop;
+    }
+    try {
+      return _decodeConfigStrict(raw);
+    } on FormatException {
+      return CurrencyConfig.cop;
     }
   }
 
@@ -239,13 +302,14 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
         cause: e,
       );
     }
+    final CurrencyConfig config = await _readCurrencyOrDefault();
     if (raw == null) {
-      return CurrentShift.empty();
+      return CurrentShift.empty(currency: config);
     }
     try {
-      return _decodeCurrent(raw);
+      return _decodeCurrent(raw, fallbackCurrency: config);
     } on FormatException {
-      return CurrentShift.empty();
+      return CurrentShift.empty(currency: config);
     }
   }
 
@@ -300,10 +364,31 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
     }
   }
 
-  CurrentShift _decodeCurrent(String raw) {
+  Future<void> _writeConfig(CurrencyConfig config) async {
+    try {
+      await _store.setString(currencyConfigKey, jsonEncode(config.toJson()));
+    } on ShiftStorageException {
+      rethrow;
+    } catch (e) {
+      throw ShiftStorageException(
+        'No se pudo guardar la configuración de moneda.',
+        cause: e,
+      );
+    }
+  }
+
+  CurrencyConfig _decodeConfigStrict(String raw) {
     final Object? decoded = _normalize(jsonDecode(raw));
     if (decoded is Map<String, Object?>) {
-      return CurrentShift.fromJson(decoded);
+      return CurrencyConfig.fromJson(decoded);
+    }
+    throw const FormatException('Configuración de moneda ilegible.');
+  }
+
+  CurrentShift _decodeCurrent(String raw, {CurrencyConfig? fallbackCurrency}) {
+    final Object? decoded = _normalize(jsonDecode(raw));
+    if (decoded is Map<String, Object?>) {
+      return CurrentShift.fromJson(decoded, fallbackCurrency: fallbackCurrency);
     }
     throw const FormatException('Turno actual ilegible.');
   }
@@ -352,36 +437,36 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
   }
 
   void _validateShift(CurrentShift shift) {
-    _requireMoney(shift.openingFloatCop, 'Fondo inicial');
-    _requireMoney(shift.coinsCop, 'Monedas');
+    _requireMoney(shift.openingFloat, 'Fondo inicial');
+    _requireMoney(shift.coins, 'Monedas');
     for (final MapEntry<int, int> item in shift.noteCounts.entries) {
-      if (!denominations.contains(item.key)) {
-        throw ArgumentError('Denominación COP no válida.');
+      if (!shift.currency.denominations.contains(item.key)) {
+        throw ArgumentError('Denominación no válida.');
       }
       if (item.value < 0 || item.value > maxNoteCount) {
         throw ArgumentError('Conteo fuera del rango permitido.');
       }
     }
     for (final LedgerEntry entry in shift.entries) {
-      if (entry.amountCop < 1 || entry.amountCop > maxAmountCop) {
+      if (entry.amount < 1 || entry.amount > maxAmount) {
         throw ArgumentError('Monto de movimiento inválido.');
       }
     }
   }
 
   void _validateSnapshot(ShiftSnapshot snapshot) {
-    _requireMoney(snapshot.openingFloatCop, 'Fondo inicial');
-    _requireMoney(snapshot.salesCop, 'Ventas');
-    _requireMoney(snapshot.purchasesCop, 'Compras');
-    _requireMoney(snapshot.countedCop, 'Efectivo contado');
-    _requireMoney(snapshot.coinsCop, 'Monedas');
-    if (snapshot.expectedCop.abs() > maxAmountCop ||
-        snapshot.varianceCop.abs() > maxAmountCop) {
+    _requireMoney(snapshot.openingFloat, 'Fondo inicial');
+    _requireMoney(snapshot.sales, 'Ventas');
+    _requireMoney(snapshot.purchases, 'Compras');
+    _requireMoney(snapshot.counted, 'Efectivo contado');
+    _requireMoney(snapshot.coins, 'Monedas');
+    if (snapshot.expected.abs() > maxAmount ||
+        snapshot.variance.abs() > maxAmount) {
       throw ArgumentError('Cierre fuera del rango permitido.');
     }
     for (final MapEntry<int, int> item in snapshot.noteCounts.entries) {
-      if (!denominations.contains(item.key)) {
-        throw ArgumentError('Denominación COP no válida.');
+      if (!snapshot.currency.denominations.contains(item.key)) {
+        throw ArgumentError('Denominación no válida.');
       }
       if (item.value < 0 || item.value > maxNoteCount) {
         throw ArgumentError('Conteo fuera del rango permitido.');
@@ -389,10 +474,10 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
     }
   }
 
-  void _requireMoney(int amountCop, String label) {
-    if (amountCop < 0 || amountCop > maxAmountCop) {
+  void _requireMoney(int amount, String label) {
+    if (amount < 0 || amount > maxAmount) {
       throw ArgumentError('$label fuera del rango permitido (0 a '
-          '$maxAmountCop).');
+          '$maxAmount).');
     }
   }
 }

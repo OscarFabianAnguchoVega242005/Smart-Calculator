@@ -1,55 +1,156 @@
+// ignore_for_file: deprecated_member_use
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../domain/entities/shift.dart';
 
-/// Formato monetario COP (sin decimales, locale es_CO).
-final NumberFormat copFormat = NumberFormat.currency(
-  locale: 'es_CO',
-  symbol: r'$ ',
-  decimalDigits: 0,
-);
+/// Formato monetario dinámico según la moneda configurada.
+///
+/// Los montos del dominio son enteros en unidades menores; aquí se
+/// convierten a unidades principales **solo para mostrar** (nunca para
+/// calcular), respetando símbolo, locale y dígitos decimales.
+final Map<String, NumberFormat> _formatCache = <String, NumberFormat>{};
 
-/// Agrupa una cadena de dígitos con punto de miles (es_CO): `120000` →
-/// `120.000`. Solo recibe dígitos; no valida rangos.
-String groupThousands(String digits) {
+NumberFormat _amountFormat(CurrencyConfig config) {
+  final String key =
+      '${config.locale}|${config.symbol}|${config.decimalDigits}';
+  return _formatCache.putIfAbsent(
+    key,
+    () => NumberFormat.currency(
+      locale: config.locale,
+      symbol: config.symbol,
+      decimalDigits: config.decimalDigits,
+    ),
+  );
+}
+
+/// Formatea un monto en unidades menores con símbolo de la moneda:
+/// COP `130000` → `$130.000`; USD `125050` → `US$1,250.50`.
+String formatMoney(int amountMinor, CurrencyConfig config) {
+  return _amountFormat(config).format(amountMinor / config.factor);
+}
+
+/// Separadores (miles, decimal) de un locale, derivados de `intl`:
+/// es_CO → `.` y `,` · en_US/es_MX → `,` y `.`.
+(String, String) _separatorsForLocale(String locale) {
+  final String sample = NumberFormat.decimalPattern(locale).format(1234567.89);
+  int decIndex = -1;
+  for (int i = sample.length - 1; i >= 0; i--) {
+    final String ch = sample[i];
+    if (ch == '.' || ch == ',') {
+      decIndex = i;
+      break;
+    }
+  }
+  if (decIndex < 0) return (',', '.');
+  final String decSep = sample[decIndex];
+  final String intPart = sample.substring(0, decIndex);
+  String thouSep = decSep == ',' ? '.' : ',';
+  for (int i = 0; i < intPart.length; i++) {
+    final String ch = intPart[i];
+    if (ch == '.' || ch == ',') {
+      thouSep = ch;
+      break;
+    }
+  }
+  return (thouSep, decSep);
+}
+
+/// Agrupa una cadena de dígitos con el separador de miles dado.
+String groupThousands(String digits, [String separator = '.']) {
   final StringBuffer out = StringBuffer();
   for (int i = 0; i < digits.length; i++) {
     if (i > 0 && (digits.length - i) % 3 == 0) {
-      out.write('.');
+      out.write(separator);
     }
     out.write(digits[i]);
   }
   return out.toString();
 }
 
-/// Entero a texto con puntos de miles, sin símbolo (`1500000` → `1.500.000`).
-String formatThousands(int value) {
-  final String digits = value.abs().toString();
-  return value < 0 ? '-${groupThousands(digits)}' : groupThousands(digits);
-}
-
-/// Inverso de [formatThousands]: quita los puntos y devuelve el entero, o
-/// `null` si el texto no es un número válido.
-int? parseThousands(String text) => int.tryParse(text.replaceAll('.', ''));
-
-/// Agrupa cada número de un texto libre (para mostrar la expresión de la
-/// calculadora sin alterar su valor interno).
-String groupThousandsInText(String text) {
-  return text.replaceAllMapped(
-    RegExp(r'\d+'),
-    (Match m) => groupThousands(m[0]!),
+/// Unidades menores → texto en unidades principales agrupado, sin símbolo:
+/// COP `120000` → `120.000`; USD `125050` → `1,250.50`.
+String minorToMajorText(int amountMinor, CurrencyConfig config) {
+  final (String thouSep, String decSep) = _separatorsForLocale(config.locale);
+  final bool negative = amountMinor < 0;
+  final int absolute = amountMinor.abs();
+  final String grouped = groupThousands(
+    (absolute ~/ config.factor).toString(),
+    thouSep,
   );
+  final String body = config.decimalDigits == 0
+      ? grouped
+      : '$grouped$decSep${(absolute % config.factor).toString().padLeft(config.decimalDigits, '0')}';
+  return negative ? '-$body' : body;
 }
 
-/// Formatter de campos de monto: mientras se escribe, `120000` queda
-/// `120.000`. Solo admite dígitos, quita ceros a la izquierda y limita la
-/// cantidad de dígitos. Para leer el valor usa [parseThousands].
-class ThousandsSeparatorFormatter extends TextInputFormatter {
-  const ThousandsSeparatorFormatter({this.maxDigits = 10});
+/// Agrupa cada número (en unidades menores) de un texto libre, para mostrar
+/// la expresión de la calculadora sin alterar su valor interno.
+String groupMinorInText(String text, CurrencyConfig config) {
+  return text.replaceAllMapped(RegExp(r'\d+'), (Match m) {
+    final int? minor = int.tryParse(m[0]!);
+    return minor == null ? m[0]! : minorToMajorText(minor, config);
+  });
+}
 
-  /// 10 dígitos cubren el tope de 1.000.000.000 COP.
-  final int maxDigits;
+/// Inverso de [minorToMajorText] / del formatter: texto en unidades
+/// principales (agrupado o no) → entero en unidades menores, o `null` si
+/// el texto no es un monto válido para la moneda. Sin `double`.
+int? parseAmount(String text, CurrencyConfig config) {
+  final (String thouSep, String decSep) = _separatorsForLocale(config.locale);
+  String t = text.trim().replaceAll(thouSep, '');
+  if (t.startsWith(config.symbol)) {
+    t = t.substring(config.symbol.length).trim();
+  }
+  bool negative = false;
+  if (t.startsWith('-')) {
+    negative = true;
+    t = t.substring(1).trim();
+  }
+  if (t.isEmpty) return null;
+  final List<String> parts = t.split(decSep);
+  if (parts.length > 2) return null;
+  final String intPart = parts[0];
+  final String fracPart = parts.length == 2 ? parts[1] : '';
+  if (!RegExp(r'^\d*$').hasMatch(intPart) ||
+      !RegExp(r'^\d*$').hasMatch(fracPart)) {
+    return null;
+  }
+  if (fracPart.length > config.decimalDigits) return null;
+  if (intPart.isEmpty && fracPart.isEmpty) return null;
+  final int major = intPart.isEmpty ? 0 : int.parse(intPart);
+  final int frac = fracPart.isEmpty
+      ? 0
+      : int.parse(fracPart.padRight(config.decimalDigits, '0'));
+  final int minor = major * config.factor + frac;
+  return negative ? -minor : minor;
+}
+
+/// Formatter de campos de monto: agrupa miles mientras se escribe y admite
+/// el separador decimal de la región (`120000` → `120.000` en COP;
+/// `1250.5` → `1,250.50` en USD). Para leer el valor usa [parseAmount].
+class ThousandsSeparatorFormatter extends TextInputFormatter {
+  const ThousandsSeparatorFormatter({
+    required this.decimalDigits,
+    this.thousandsSeparator = ',',
+    this.decimalSeparator = '.',
+    this.maxIntDigits = 10,
+  });
+
+  /// Atajo desde la configuración de moneda (separadores según su locale).
+  factory ThousandsSeparatorFormatter.forConfig(CurrencyConfig config) {
+    final (String thouSep, String decSep) = _separatorsForLocale(config.locale);
+    return ThousandsSeparatorFormatter(
+      decimalDigits: config.decimalDigits,
+      thousandsSeparator: thouSep,
+      decimalSeparator: decSep,
+    );
+  }
+
+  final int decimalDigits;
+  final String thousandsSeparator;
+  final String decimalSeparator;
+  final int maxIntDigits;
 
   @override
   TextEditingValue formatEditUpdate(
@@ -58,31 +159,51 @@ class ThousandsSeparatorFormatter extends TextInputFormatter {
   ) {
     final String raw = newValue.text;
     final RegExp nonDigit = RegExp(r'[^0-9]');
-    String digits = raw.replaceAll(nonDigit, '');
-    if (digits.isEmpty) {
+    final bool hasDecimalSep =
+        decimalDigits > 0 && raw.contains(decimalSeparator);
+    final int sepIndex = hasDecimalSep ? raw.indexOf(decimalSeparator) : -1;
+    final String intRaw = sepIndex >= 0 ? raw.substring(0, sepIndex) : raw;
+    final String fracRaw = sepIndex >= 0 ? raw.substring(sepIndex + 1) : '';
+
+    String intDigits = intRaw.replaceAll(nonDigit, '');
+    String fracDigits = fracRaw.replaceAll(nonDigit, '');
+    if (intDigits.isEmpty && fracDigits.isEmpty) {
       return const TextEditingValue();
     }
 
-    // Dígitos que había a la izquierda del cursor, para recolocarlo.
     final int cursor = newValue.selection.end < 0
         ? raw.length
         : newValue.selection.end.clamp(0, raw.length);
     int digitsBeforeCursor =
         raw.substring(0, cursor).replaceAll(nonDigit, '').length;
 
-    final int originalLength = digits.length;
-    digits = digits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
-    digitsBeforeCursor -= originalLength - digits.length;
-    if (digits.length > maxDigits) {
-      digits = digits.substring(0, maxDigits);
+    final int originalIntLength = intDigits.length;
+    intDigits = intDigits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+    if (intDigits.isEmpty && fracDigits.isNotEmpty) {
+      intDigits = '0';
     }
-    digitsBeforeCursor = digitsBeforeCursor.clamp(0, digits.length);
+    final int strippedZeros = originalIntLength - intDigits.length;
+    digitsBeforeCursor -= strippedZeros;
+    if (intDigits.length > maxIntDigits) {
+      digitsBeforeCursor -= intDigits.length - maxIntDigits;
+      intDigits = intDigits.substring(0, maxIntDigits);
+    }
+    if (fracDigits.length > decimalDigits) {
+      digitsBeforeCursor -= fracDigits.length - decimalDigits;
+      fracDigits = fracDigits.substring(0, decimalDigits);
+    }
+    digitsBeforeCursor = digitsBeforeCursor.clamp(
+      0,
+      intDigits.length + fracDigits.length,
+    );
 
-    final String formatted = groupThousands(digits);
+    final String formatted = groupThousands(intDigits, thousandsSeparator) +
+        (hasDecimalSep ? '$decimalSeparator$fracDigits' : '');
     int offset = 0;
     int seen = 0;
     while (offset < formatted.length && seen < digitsBeforeCursor) {
-      if (formatted[offset] != '.') {
+      final String ch = formatted[offset];
+      if (ch != thousandsSeparator && ch != decimalSeparator) {
         seen++;
       }
       offset++;
@@ -94,24 +215,28 @@ class ThousandsSeparatorFormatter extends TextInputFormatter {
   }
 }
 
-/// Resumen de cierre listo para copiar/compartir (WhatsApp).
+/// Resumen de cierre listo para copiar/compartir (WhatsApp), en la moneda
+/// con la que se cerró el turno.
 ///
-/// Usa `*negrita*` compatible con WhatsApp y montos formateados COP.
+/// Usa `*negrita*` compatible con WhatsApp y montos formateados.
 String formatClosingSummary(ShiftSnapshot snapshot) {
-  final String date =
-      DateFormat('dd/MM/yyyy HH:mm', 'es_CO').format(snapshot.createdAt);
-  final String difference = snapshot.varianceCop == 0
+  final CurrencyConfig config = snapshot.currency;
+  final String date = DateFormat(
+    'dd/MM/yyyy HH:mm',
+    config.locale,
+  ).format(snapshot.createdAt);
+  final String difference = snapshot.variance == 0
       ? 'Exacto'
-      : '${copFormat.format(snapshot.varianceCop)}'
-          ' (${snapshot.varianceCop > 0 ? 'sobra' : 'falta'})';
+      : '${formatMoney(snapshot.variance, config)}'
+          ' (${snapshot.variance > 0 ? 'sobra' : 'falta'})';
 
   final List<String> billLines = <String>[];
-  for (final int denomination in denominations) {
+  for (final int denomination in config.denominations) {
     final int count = snapshot.noteCounts[denomination] ?? 0;
     if (count > 0) {
       billLines.add(
-        '• ${copFormat.format(denomination)} × $count = '
-        '${copFormat.format(denomination * count)}',
+        '• ${formatMoney(denomination, config)} × $count = '
+        '${formatMoney(denomination * count, config)}',
       );
     }
   }
@@ -120,17 +245,17 @@ String formatClosingSummary(ShiftSnapshot snapshot) {
     ..writeln('*CIERRE DE TURNO · Smart Calculator*')
     ..writeln(date)
     ..writeln()
-    ..writeln('Fondo inicial: ${copFormat.format(snapshot.openingFloatCop)}')
-    ..writeln('Ventas: ${copFormat.format(snapshot.salesCop)}')
-    ..writeln('Compras: ${copFormat.format(snapshot.purchasesCop)}')
-    ..writeln('Efectivo esperado: ${copFormat.format(snapshot.expectedCop)}')
-    ..writeln('Efectivo contado: ${copFormat.format(snapshot.countedCop)}')
+    ..writeln('Fondo inicial: ${formatMoney(snapshot.openingFloat, config)}')
+    ..writeln('Ventas: ${formatMoney(snapshot.sales, config)}')
+    ..writeln('Compras: ${formatMoney(snapshot.purchases, config)}')
+    ..writeln('Efectivo esperado: ${formatMoney(snapshot.expected, config)}')
+    ..writeln('Efectivo contado: ${formatMoney(snapshot.counted, config)}')
     ..writeln('Diferencia: $difference')
     ..writeln()
     ..writeln('Billetes:')
     ..writeln(
       billLines.isEmpty ? '• Sin billetes contados' : billLines.join('\n'),
     )
-    ..writeln('Monedas/sencillo: ${copFormat.format(snapshot.coinsCop)}');
+    ..writeln('Monedas/sencillo: ${formatMoney(snapshot.coins, config)}');
   return buffer.toString().trim();
 }

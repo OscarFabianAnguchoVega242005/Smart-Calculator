@@ -3,20 +3,26 @@
 // se mantiene la importacion estandar.
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../domain/entities/shift.dart';
 import '../../services/actualizaciones.dart';
 import '../app_theme.dart';
+import '../formatting.dart';
 
-/// Ajustes de la app: resumen de datos locales y borrado total.
+/// Ajustes de la app: resumen de datos locales, moneda configurable,
+/// actualizaciones y borrado total.
 ///
 /// Todo el almacenamiento es local en el dispositivo (sin cuenta ni nube):
 /// por eso el borrado vive aquí y requiere confirmación explícita.
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.currentEntriesCount,
     required this.closingsCount,
+    required this.currencyConfig,
     required this.onClearAllData,
+    required this.onSaveCurrency,
   });
 
   /// Movimientos del turno actualmente abierto.
@@ -25,9 +31,107 @@ class SettingsScreen extends StatelessWidget {
   /// Cierres guardados en el historial.
   final int closingsCount;
 
-  /// Borra turno actual e historial completos. Lo muestra el dueño de la
+  /// Moneda configurada al abrir ajustes.
+  final CurrencyConfig currencyConfig;
+
+  /// Borra turno actual e historial completos. Lo ejecuta el dueño de la
   /// navegación (HomeScreen) para refrescar su estado al volver.
   final Future<void> Function() onClearAllData;
+
+  /// Guarda una nueva moneda/denominaciones y adapta el turno abierto
+  /// (cambio de moneda lo reinicia; mismas monedas remapean el conteo).
+  final Future<void> Function(CurrencyConfig config) onSaveCurrency;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  late CurrencyConfig _config;
+
+  @override
+  void initState() {
+    super.initState();
+    _config = widget.currencyConfig;
+  }
+
+  Future<void> _applyConfig(CurrencyConfig next) async {
+    await widget.onSaveCurrency(next);
+    if (!mounted) return;
+    setState(() => _config = next);
+  }
+
+  Future<void> _pickCurrency() async {
+    final CurrencyConfig? chosen = await showDialog<CurrencyConfig>(
+      context: context,
+      builder: (BuildContext ctx) => SimpleDialog(
+        title: const Text('Seleccionar moneda'),
+        children: <Widget>[
+          for (final CurrencyConfig preset in CurrencyConfig.presets)
+            RadioListTile<String>(
+              value: preset.isoCode,
+              groupValue: _config.isoCode,
+              onChanged: (String? _) => Navigator.pop(ctx, preset),
+              title: Text(preset.isoCode),
+              subtitle: Text(
+                '${preset.symbol} · ${preset.locale} · '
+                '${preset.decimalDigits} decimales',
+              ),
+              secondary: Text(
+                formatMoney(preset.denominations.first, preset),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null || chosen.isoCode == _config.isoCode || !mounted) {
+      return;
+    }
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('¿Cambiar de moneda?'),
+        content: const Text(
+          'El turno actual se reinicia en la nueva moneda: se borran el '
+          'fondo inicial, los movimientos y el conteo. Los cierres '
+          'guardados se conservan en su moneda original.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cambiar moneda'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _applyConfig(chosen);
+  }
+
+  Future<void> _addDenomination() async {
+    final int? value = await showDialog<int>(
+      context: context,
+      builder: (BuildContext ctx) => _AddDenominationDialog(
+        currency: _config,
+        existing: _config.denominations,
+      ),
+    );
+    if (value == null || !mounted) return;
+    final List<int> next = <int>[..._config.denominations, value]..sort();
+    await _applyConfig(_config.copyWith(denominations: next));
+  }
+
+  void _removeDenomination(int denomination) {
+    if (_config.denominations.length <= 1) return;
+    final List<int> next =
+        _config.denominations.where((int d) => d != denomination).toList();
+    _applyConfig(_config.copyWith(denominations: next));
+  }
 
   Future<void> _confirmClearAll(BuildContext context) async {
     final bool? confirmed = await showDialog<bool>(
@@ -35,9 +139,9 @@ class SettingsScreen extends StatelessWidget {
       builder: (BuildContext ctx) => AlertDialog(
         title: const Text('¿Eliminar todos los datos?'),
         content: Text(
-          'Se borrarán el fondo inicial, los $currentEntriesCount '
+          'Se borrarán el fondo inicial, los ${widget.currentEntriesCount} '
           'movimientos del turno, el conteo de billetes y monedas, y los '
-          '$closingsCount cierres guardados. Esta acción no se puede '
+          '${widget.closingsCount} cierres guardados. Esta acción no se puede '
           'deshacer.',
         ),
         actions: <Widget>[
@@ -59,7 +163,7 @@ class SettingsScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) {
       return;
     }
-    await onClearAllData();
+    await widget.onClearAllData();
     if (!context.mounted) {
       return;
     }
@@ -92,6 +196,72 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildCurrencySection() {
+    final bool canRemove = _config.denominations.length > 1;
+    return Card(
+      child: Column(
+        children: <Widget>[
+          ListTile(
+            leading: const Icon(Icons.payments_outlined, color: mutedColor),
+            title: const Text('Moneda'),
+            subtitle: Text(
+              '${_config.symbol} · ${_config.isoCode} · ${_config.locale}',
+              style: const TextStyle(color: mutedColor, fontSize: 12),
+            ),
+            trailing: TextButton(
+              onPressed: _pickCurrency,
+              child: const Text('Cambiar'),
+            ),
+          ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.all(spaceLg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'Billetes y monedas que cuentas',
+                  style: TextStyle(color: mutedColor, fontSize: 13),
+                ),
+                const SizedBox(height: spaceSm),
+                Wrap(
+                  spacing: spaceSm,
+                  runSpacing: spaceSm,
+                  children: <Widget>[
+                    for (final int d in _config.denominations)
+                      Chip(
+                        backgroundColor: appSurfaceHigh,
+                        side: const BorderSide(color: hairlineBorder),
+                        deleteIconColor: dangerColor,
+                        label: Text(
+                          formatMoney(d, _config),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        onDeleted:
+                            canRemove ? () => _removeDenomination(d) : null,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: spaceMd),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: _addDenomination,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Agregar denominación'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -115,23 +285,27 @@ class SettingsScreen extends StatelessWidget {
                 _infoRow(
                   Icons.receipt_long_outlined,
                   'Movimientos del turno actual',
-                  '$currentEntriesCount',
+                  '${widget.currentEntriesCount}',
                 ),
                 const Divider(),
-                _infoRow(Icons.history, 'Cierres guardados', '$closingsCount'),
+                _infoRow(
+                  Icons.history,
+                  'Cierres guardados',
+                  '${widget.closingsCount}',
+                ),
               ],
             ),
           ),
+          const SizedBox(height: spaceXl),
+          _sectionTitle('MONEDA'),
+          _buildCurrencySection(),
           const SizedBox(height: spaceXl),
           _sectionTitle('ACTUALIZACIONES'),
           Card(
             child: Column(
               children: <Widget>[
                 ListTile(
-                  leading: const Icon(
-                    Icons.system_update,
-                    color: mutedColor,
-                  ),
+                  leading: const Icon(Icons.system_update, color: mutedColor),
                   title: const Text('Versión actual'),
                   trailing: FutureBuilder<String>(
                     future: Actualizaciones.versionActual(),
@@ -174,8 +348,9 @@ class SettingsScreen extends StatelessWidget {
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size.fromHeight(52),
                               ),
-                              onPressed: () =>
-                                  Actualizaciones.revisionManual(context),
+                              onPressed: () => Actualizaciones.revisionManual(
+                                context,
+                              ),
                               icon: const Icon(Icons.system_update),
                               label: const Text('Buscar actualizaciones'),
                             ),
@@ -202,10 +377,7 @@ class SettingsScreen extends StatelessWidget {
                 children: <Widget>[
                   const Row(
                     children: <Widget>[
-                      Icon(
-                        Icons.delete_forever_outlined,
-                        color: dangerColor,
-                      ),
+                      Icon(Icons.delete_forever_outlined, color: dangerColor),
                       SizedBox(width: spaceMd),
                       Expanded(
                         child: Text(
@@ -247,6 +419,88 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: spaceXl),
         ],
       ),
+    );
+  }
+}
+
+/// Diálogo para agregar una denominación (en unidades principales).
+/// El controller vive en el [State] (mismo motivo que los diálogos de
+/// `home_screen.dart`: nada se dispone durante la animación de salida).
+class _AddDenominationDialog extends StatefulWidget {
+  const _AddDenominationDialog({
+    required this.currency,
+    required this.existing,
+  });
+
+  final CurrencyConfig currency;
+  final List<int> existing;
+
+  @override
+  State<_AddDenominationDialog> createState() => _AddDenominationDialogState();
+}
+
+class _AddDenominationDialogState extends State<_AddDenominationDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    Navigator.pop(context, parseAmount(_controller.text, widget.currency));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Agregar denominación'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          inputFormatters: <TextInputFormatter>[
+            ThousandsSeparatorFormatter.forConfig(widget.currency),
+          ],
+          decoration: InputDecoration(
+            labelText: 'Valor del billete o moneda',
+            prefixText: '${widget.currency.symbol} ',
+          ),
+          validator: (String? value) {
+            final int? parsed = parseAmount(value ?? '', widget.currency);
+            if (parsed == null || parsed < 1 || parsed > maxAmount) {
+              return 'Ingresa un valor válido.';
+            }
+            if (widget.existing.contains(parsed)) {
+              return 'Esa denominación ya está en la lista.';
+            }
+            return null;
+          },
+          onFieldSubmitted: (_) => _submit(),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Agregar')),
+      ],
     );
   }
 }

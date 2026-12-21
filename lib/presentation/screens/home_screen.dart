@@ -59,15 +59,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _bannerDismissed = false;
   CurrentShift _shift = CurrentShift.empty();
   List<ShiftSnapshot> _history = <ShiftSnapshot>[];
+  CurrencyConfig _config = CurrencyConfig.cop;
   Timer? _timerActualizaciones;
 
   ShiftStorageRepository get _repo => widget.repository;
 
-  int get _sales => _shift.salesCop;
-  int get _purchases => _shift.purchasesCop;
-  int get _expected => _shift.expectedCop;
-  int get _counted => _shift.countedCop;
-  int get _variance => _shift.varianceCop;
+  int get _sales => _shift.sales;
+  int get _purchases => _shift.purchases;
+  int get _expected => _shift.expected;
+  int get _counted => _shift.counted;
+  int get _variance => _shift.variance;
 
   @override
   void initState() {
@@ -132,6 +133,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       setState(() {
         _shift = result.currentShift;
         _history = result.history;
+        _config = result.currencyConfig;
         _recovered = result.recoveredFromCorruption;
         if (result.recoveredFromCorruption) {
           _bannerDismissed = false;
@@ -195,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _addEntry(EntryKind kind, int amount, String note) =>
       _runMutation(
         () async {
-          await _repo.addEntry(kind: kind, amountCop: amount, note: note);
+          await _repo.addEntry(kind: kind, amount: amount, note: note);
         },
         successMessage:
             kind == EntryKind.sale ? 'Venta agregada' : 'Compra agregada',
@@ -243,6 +245,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         successMessage: 'Datos eliminados.',
       );
 
+  Future<void> _saveCurrencyConfig(CurrencyConfig config) => _runMutation(
+        () => _repo.saveCurrencyConfig(config),
+        successMessage: 'Moneda actualizada.',
+      );
+
   /// Botón de actualizaciones del AppBar: delega en el servicio (la misma
   /// revisión manual está disponible desde Ajustes).
   Future<void> _onUpdateButtonPressed() =>
@@ -254,7 +261,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (BuildContext context) => SettingsScreen(
           currentEntriesCount: _shift.entries.length,
           closingsCount: _history.length,
+          currencyConfig: _config,
           onClearAllData: _clearAllData,
+          onSaveCurrency: _saveCurrencyConfig,
         ),
       ),
     );
@@ -301,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _runMutation(
       () async {
         await _repo.resetCurrentShift(
-          newOpeningFloatCop: snapshot.countedCop,
+          newOpeningFloat: snapshot.counted,
         );
       },
       successMessage: 'Turno nuevo iniciado.',
@@ -325,6 +334,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         title: title,
         initialValue: initialValue,
         min: allowZero ? 0 : 1,
+        currency: _config,
         onSubmit: onValue,
       ),
     );
@@ -332,12 +342,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showNewEntryDialog(
     EntryKind kind, {
-    int? presetAmountCop,
+    int? presetAmount,
   }) async {
-    if (presetAmountCop != null) {
+    if (presetAmount != null) {
       await _addEntry(
         kind,
-        presetAmountCop,
+        presetAmount,
         kind == EntryKind.sale ? 'Venta rápida' : 'Compra rápida',
       );
       return;
@@ -346,6 +356,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       context: context,
       builder: (BuildContext ctx) => _NewEntryDialog(
         kind: kind,
+        currency: _config,
         onSubmit: (int amount, String note) {
           _addEntry(
             kind,
@@ -589,9 +600,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.all(spaceLg),
         children: <Widget>[
           ShiftSummaryCard(
-            expectedCop: _expected,
-            countedCop: _counted,
-            varianceCop: _variance,
+            currency: _config,
+            expected: _expected,
+            counted: _counted,
+            variance: _variance,
           ),
           const SizedBox(height: spaceMd),
           _sectionHeader(
@@ -614,24 +626,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               trailing: OutlinedButton(
                 onPressed: () => _showAmountDialog(
                   title: 'Fondo inicial',
-                  initialValue: _shift.openingFloatCop,
+                  initialValue: _shift.openingFloat,
                   allowZero: true,
                   onValue: _setOpening,
                 ),
-                child: Text(copFormat.format(_shift.openingFloatCop)),
+                child: Text(formatMoney(_shift.openingFloat, _config)),
               ),
             ),
           ),
           _sectionHeader('Conteo de billetes'),
-          ...denominations.map(_buildDenominationRow),
+          ..._config.denominations.map(_buildDenominationRow),
           const SizedBox(height: spaceXs),
           Card(
             child: _moneyRow(
               'Monedas / sencillo',
-              _shift.coinsCop,
+              _shift.coins,
               () => _showAmountDialog(
                 title: 'Monedas y sencillo',
-                initialValue: _shift.coinsCop,
+                initialValue: _shift.coins,
                 allowZero: true,
                 onValue: _setCoins,
               ),
@@ -703,7 +715,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                copFormat.format(denomination),
+                formatMoney(denomination, _config),
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
@@ -766,7 +778,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
               child: Text(
-                copFormat.format(denomination * count),
+                formatMoney(denomination * count, _config),
                 style: TextStyle(
                   color: hasNotes ? Colors.white : mutedColor,
                   fontSize: 13,
@@ -788,7 +800,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       title: Text(label),
       trailing: OutlinedButton(
         onPressed: onTap,
-        child: Text(copFormat.format(value)),
+        child: Text(formatMoney(value, _config)),
       ),
     );
   }
@@ -847,10 +859,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     backgroundColor: appSurface,
                     side: const BorderSide(color: hairlineBorder),
                     labelStyle: const TextStyle(fontWeight: FontWeight.w600),
-                    label: Text('+ ${copFormat.format(value)}'),
+                    label: Text('+ ${formatMoney(value, _config)}'),
                     onPressed: () => _showNewEntryDialog(
                       EntryKind.sale,
-                      presetAmountCop: value,
+                      presetAmount: value,
                     ),
                   ),
                 ),
@@ -864,7 +876,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               Expanded(
                 child: KpiCard(
                   title: 'Ventas',
-                  valueText: copFormat.format(_sales),
+                  valueText: formatMoney(_sales, _config),
                   color: accentColor,
                 ),
               ),
@@ -872,7 +884,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               Expanded(
                 child: KpiCard(
                   title: 'Compras',
-                  valueText: copFormat.format(_purchases),
+                  valueText: formatMoney(_purchases, _config),
                   color: purchaseColor,
                 ),
               ),
@@ -944,7 +956,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: const TextStyle(color: mutedColor, fontSize: 12),
               ),
               trailing: Text(
-                '${isSale ? '+' : '−'} ${copFormat.format(entry.amountCop)}',
+                '${isSale ? '+' : '−'} ${formatMoney(entry.amount, _config)}',
                 style: TextStyle(
                   color: color,
                   fontWeight: FontWeight.w700,
@@ -964,9 +976,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildCalculatorTab() {
     return CalculatorPanel(
-      onTransfer: (EntryKind kind, int amountCop) => _addEntry(
+      currencyConfig: _config,
+      onTransfer: (EntryKind kind, int amount) => _addEntry(
         kind,
-        amountCop,
+        amount,
         kind == EntryKind.sale ? 'Calculadora · venta' : 'Calculadora · compra',
       ),
       onOpening: _setOpening,
@@ -1016,7 +1029,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildClosingCard(ShiftSnapshot snapshot) {
     final String summary = formatClosingSummary(snapshot);
-    final bool exact = snapshot.varianceCop == 0;
+    final bool exact = snapshot.variance == 0;
     final Color varianceColor = exact ? accentColor : dangerColor;
 
     Widget row(String label, String value, {Color? color, bool bold = false}) {
@@ -1057,7 +1070,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(width: spaceSm),
-                _varianceChip(snapshot.varianceCop),
+                _varianceChip(snapshot.variance),
                 const SizedBox(width: spaceXs),
                 IconButton(
                   constraints: const BoxConstraints(
@@ -1074,11 +1087,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const SizedBox(height: spaceSm),
             const Divider(),
             const SizedBox(height: spaceSm),
-            row('Esperado', copFormat.format(snapshot.expectedCop)),
-            row('Contado', copFormat.format(snapshot.countedCop)),
+            row('Esperado', formatMoney(snapshot.expected, snapshot.currency)),
+            row('Contado', formatMoney(snapshot.counted, snapshot.currency)),
             row(
               'Diferencia',
-              exact ? 'Exacto' : copFormat.format(snapshot.varianceCop),
+              exact
+                  ? 'Exacto'
+                  : formatMoney(snapshot.variance, snapshot.currency),
               color: varianceColor,
               bold: true,
             ),
@@ -1130,12 +1145,14 @@ class _AmountDialog extends StatefulWidget {
     required this.title,
     required this.initialValue,
     required this.min,
+    required this.currency,
     required this.onSubmit,
   });
 
   final String title;
   final int initialValue;
   final int min;
+  final CurrencyConfig currency;
   final void Function(int value) onSubmit;
 
   @override
@@ -1150,7 +1167,7 @@ class _AmountDialogState extends State<_AmountDialog> {
   void initState() {
     super.initState();
     _controller = TextEditingController(
-      text: formatThousands(widget.initialValue),
+      text: minorToMajorText(widget.initialValue, widget.currency),
     );
   }
 
@@ -1164,7 +1181,7 @@ class _AmountDialogState extends State<_AmountDialog> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    widget.onSubmit(parseThousands(_controller.text)!);
+    widget.onSubmit(parseAmount(_controller.text, widget.currency)!);
     Navigator.pop(context);
   }
 
@@ -1180,18 +1197,16 @@ class _AmountDialogState extends State<_AmountDialog> {
           keyboardType: TextInputType.number,
           textInputAction: TextInputAction.done,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-          inputFormatters: const <TextInputFormatter>[
-            ThousandsSeparatorFormatter(),
+          inputFormatters: <TextInputFormatter>[
+            ThousandsSeparatorFormatter.forConfig(widget.currency),
           ],
           decoration: const InputDecoration(
             labelText: 'Monto en pesos',
             prefixText: r'$ ',
           ),
           validator: (String? value) {
-            final int? parsed = parseThousands(value ?? '');
-            if (parsed == null ||
-                parsed < widget.min ||
-                parsed > maxAmountCop) {
+            final int? parsed = parseAmount(value ?? '', widget.currency);
+            if (parsed == null || parsed < widget.min || parsed > maxAmount) {
               return 'Ingresa un monto válido '
                   '(${widget.min} a 1.000 millones).';
             }
@@ -1214,10 +1229,15 @@ class _AmountDialogState extends State<_AmountDialog> {
 /// Diálogo de venta/compra con controllers propios del [State] (mismo
 /// motivo que [_AmountDialog]: nada se dispone hasta el desmontaje final).
 class _NewEntryDialog extends StatefulWidget {
-  const _NewEntryDialog({required this.kind, required this.onSubmit});
+  const _NewEntryDialog({
+    required this.kind,
+    required this.currency,
+    required this.onSubmit,
+  });
 
   final EntryKind kind;
-  final void Function(int amountCop, String note) onSubmit;
+  final CurrencyConfig currency;
+  final void Function(int amount, String note) onSubmit;
 
   @override
   State<_NewEntryDialog> createState() => _NewEntryDialogState();
@@ -1248,7 +1268,7 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    final int amount = parseThousands(_amountController.text)!;
+    final int amount = parseAmount(_amountController.text, widget.currency)!;
     final String note = _noteController.text.trim();
     Navigator.pop(context);
     widget.onSubmit(amount, note);
@@ -1271,16 +1291,16 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.next,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-              inputFormatters: const <TextInputFormatter>[
-                ThousandsSeparatorFormatter(),
+              inputFormatters: <TextInputFormatter>[
+                ThousandsSeparatorFormatter.forConfig(widget.currency),
               ],
               decoration: const InputDecoration(
                 labelText: 'Monto en pesos',
                 prefixText: r'$ ',
               ),
               validator: (String? value) {
-                final int? parsed = parseThousands(value ?? '');
-                if (parsed == null || parsed < 1 || parsed > maxAmountCop) {
+                final int? parsed = parseAmount(value ?? '', widget.currency);
+                if (parsed == null || parsed < 1 || parsed > maxAmount) {
                   return 'Monto requerido (1 a 1.000 millones).';
                 }
                 return null;

@@ -15,16 +15,20 @@ class ShiftStorageException implements Exception {
   String toString() => 'ShiftStorageException: $message';
 }
 
-/// Resultado de cargar turno actual + historial desde el dispositivo.
+/// Resultado de cargar turno actual + historial + moneda desde el dispositivo.
 class ShiftLoadResult {
   const ShiftLoadResult({
     required this.currentShift,
     required this.history,
+    required this.currencyConfig,
     this.recoveredFromCorruption = false,
   });
 
   final CurrentShift currentShift;
   final List<ShiftSnapshot> history;
+
+  /// Moneda configurada por el usuario (COP por defecto si nunca se guardó).
+  final CurrencyConfig currencyConfig;
 
   /// `true` cuando el JSON guardado estaba ausente con contenido inválido o
   /// corrupto y se aplicó el respaldo a un turno vacío sin crashear.
@@ -44,10 +48,11 @@ abstract interface class ShiftStorageRepository {
   /// Persiste el turno completo de inmediato (fondo, movimientos, conteo).
   Future<void> saveCurrentShift(CurrentShift shift);
 
-  /// Agrega una venta/compra y persiste de inmediato. Devuelve la entrada creada.
+  /// Agrega una venta/compra (en unidades menores) y persiste de inmediato.
+  /// Devuelve la entrada creada.
   Future<LedgerEntry> addEntry({
     required EntryKind kind,
-    required int amountCop,
+    required int amount,
     required String note,
   });
 
@@ -55,10 +60,10 @@ abstract interface class ShiftStorageRepository {
   Future<void> deleteEntry(int id);
 
   /// Fija fondo de apertura (opcional, por defecto 0) y persiste.
-  Future<void> setOpeningFloat(int amountCop);
+  Future<void> setOpeningFloat(int amount);
 
   /// Fija monedas/sencillo y persiste.
-  Future<void> setCoins(int amountCop);
+  Future<void> setCoins(int amount);
 
   /// Fija conteo de una denominación COP y persiste.
   Future<void> setNoteCount(int denomination, int count);
@@ -67,13 +72,25 @@ abstract interface class ShiftStorageRepository {
   Future<void> saveClosing(ShiftSnapshot snapshot);
 
   /// Reinicia el turno abierto (conserva historial). Si se pasa
-  /// [newOpeningFloatCop], el turno nuevo abre con ese fondo.
-  Future<CurrentShift> resetCurrentShift({int? newOpeningFloatCop});
+  /// [newOpeningFloat], el turno nuevo abre con ese fondo.
+  Future<CurrentShift> resetCurrentShift({int? newOpeningFloat});
 
   /// Elimina un cierre del historial por id y persiste de inmediato.
   Future<void> deleteClosing(int id);
 
-  /// Elimina **todos** los datos guardados en el dispositivo (turno actual
-  /// e historial completo). Acción irreversible; la UI debe confirmarla.
+  /// Elimina **todos** los datos guardados en el dispositivo (turno actual,
+  /// historial completo y configuración de moneda, que vuelve a COP por
+  /// defecto). Acción irreversible; la UI debe confirmarla.
   Future<void> clearAllData();
+
+  /// Guarda una nueva configuración de moneda y adapta el turno abierto:
+  ///
+  /// - Si cambia el código ISO, el turno se reinicia vacío en la nueva
+  ///   moneda (sin movimientos, fondo ni conteo): convertir montos entre
+  ///   monedas no tiene sentido económico. El historial se conserva tal
+  ///   cual (cada cierre guarda su propia moneda).
+  /// - Si solo cambian las denominaciones (misma moneda), se conservan
+  ///   fondo, monedas y movimientos, y el conteo se remapea a las nuevas
+  ///   denominaciones (las que salen se descartan, las nuevas arrancan en 0).
+  Future<void> saveCurrencyConfig(CurrencyConfig config);
 }

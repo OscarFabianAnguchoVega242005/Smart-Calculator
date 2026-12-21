@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:smart_calculator/domain/entities/shift.dart';
 import 'package:smart_calculator/presentation/app_theme.dart';
 import 'package:smart_calculator/presentation/screens/settings_screen.dart';
 
@@ -15,6 +16,11 @@ void main() {
     buildSignature: '',
     installerStore: '',
   );
+  Future<void> scrollDown(WidgetTester tester) async {
+    await tester.drag(find.byType(ListView).first, const Offset(0, -800));
+    await tester.pumpAndSettle();
+  }
+
   Future<int> pumpSettings(WidgetTester tester) async {
     int cleared = 0;
     await tester.pumpWidget(
@@ -23,9 +29,11 @@ void main() {
         home: SettingsScreen(
           currentEntriesCount: 3,
           closingsCount: 2,
+          currencyConfig: CurrencyConfig.cop,
           onClearAllData: () async {
             cleared++;
           },
+          onSaveCurrency: (_) async {},
         ),
       ),
     );
@@ -38,11 +46,14 @@ void main() {
     expect(find.text('Ajustes'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
+    expect(find.text('MONEDA'), findsOneWidget);
+    expect(find.text('Cambiar'), findsOneWidget);
+
+    await scrollDown(tester);
     expect(find.text('ACTUALIZACIONES'), findsOneWidget);
     expect(find.text('Versión actual'), findsOneWidget);
     expect(find.text('1.0.1'), findsOneWidget);
     expect(find.text('Buscar actualizaciones'), findsOneWidget);
-
     await tester.ensureVisible(find.text('Eliminar todo').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Eliminar todo').first);
@@ -58,6 +69,7 @@ void main() {
     tester,
   ) async {
     await pumpSettings(tester);
+    await scrollDown(tester);
     await tester.tap(find.text('Buscar actualizaciones'));
     await tester.pumpAndSettle();
     expect(
@@ -74,14 +86,17 @@ void main() {
         home: SettingsScreen(
           currentEntriesCount: 0,
           closingsCount: 0,
+          currencyConfig: CurrencyConfig.cop,
           onClearAllData: () async {
             cleared++;
           },
+          onSaveCurrency: (_) async {},
         ),
       ),
     );
     await tester.pumpAndSettle();
 
+    await scrollDown(tester);
     await tester.ensureVisible(find.text('Eliminar todo').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Eliminar todo').first);

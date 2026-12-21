@@ -33,8 +33,8 @@ void main() {
   group('CurrentShift JSON', () {
     test('round-trip conserva fondo, conteos y movimientos', () {
       final CurrentShift shift = CurrentShift(
-        openingFloatCop: 50000,
-        coinsCop: 1500,
+        openingFloat: 50000,
+        coins: 1500,
         noteCounts: <int, int>{
           2000: 1,
           5000: 2,
@@ -47,7 +47,7 @@ void main() {
           LedgerEntry(
             id: 1,
             kind: EntryKind.sale,
-            amountCop: 12000,
+            amount: 12000,
             note: 'Venta',
             createdAt: DateTime(2026, 1, 1, 10, 30),
           ),
@@ -56,10 +56,10 @@ void main() {
       final Map<String, Object?> json = shift.toJson();
       expect(json['version'], shiftStorageVersion);
       final CurrentShift restored = CurrentShift.fromJson(json);
-      expect(restored.openingFloatCop, 50000);
-      expect(restored.coinsCop, 1500);
+      expect(restored.openingFloat, 50000);
+      expect(restored.coins, 1500);
       expect(restored.noteCounts[5000], 2);
-      expect(restored.entries.single.amountCop, 12000);
+      expect(restored.entries.single.amount, 12000);
       expect(restored.entries.single.kind, EntryKind.sale);
     });
 
@@ -78,7 +78,7 @@ void main() {
         <String, Object?>{
           'id': 7,
           'kind': 'sale',
-          'amountCop': 5000,
+          'amount': 5000,
           'note': 'Ok',
           'createdAt': '2026-01-01T10:00:00.000',
         },
@@ -90,15 +90,58 @@ void main() {
     });
 
     test('fondo de apertura por defecto es 0', () {
-      expect(CurrentShift.empty().openingFloatCop, 0);
+      expect(CurrentShift.empty().openingFloat, 0);
+    });
+
+    test('JSON legacy v1 en COP se lee como unidades menores', () {
+      final Map<String, Object?> legacy = <String, Object?>{
+        'version': 1,
+        'openingFloatCop': 50000,
+        'coinsCop': 1500,
+        'noteCounts': <String, Object?>{'2000': 3, '50000': 1},
+        'entries': <Object?>[
+          <String, Object?>{
+            'id': 9,
+            'kind': 'sale',
+            'amountCop': 12000,
+            'note': 'Venta legacy',
+            'createdAt': '2026-01-01T10:00:00.000',
+          },
+        ],
+      };
+      final CurrentShift restored = CurrentShift.fromJson(legacy);
+      expect(restored.currency.isoCode, 'COP');
+      expect(restored.openingFloat, 50000);
+      expect(restored.coins, 1500);
+      expect(restored.noteCounts[2000], 3);
+      expect(restored.entries.single.amount, 12000);
+      expect(restored.sales, 12000);
+    });
+
+    test('snapshot legacy v1 cae a moneda COP por defecto', () {
+      final ShiftSnapshot snap = ShiftSnapshot.fromJson(<String, Object?>{
+        'id': 5,
+        'createdAt': '2026-01-01T18:00:00.000',
+        'openingFloatCop': 10000,
+        'salesCop': 5000,
+        'purchasesCop': 0,
+        'expectedCop': 15000,
+        'countedCop': 15000,
+        'varianceCop': 0,
+        'noteCounts': <String, Object?>{'10000': 1, '5000': 1},
+        'coinsCop': 0,
+      });
+      expect(snap.currency.isoCode, 'COP');
+      expect(snap.expected, 15000);
+      expect(snap.noteCounts[10000], 1);
     });
   });
 
   group('Fórmulas de conciliación (enteros COP)', () {
     test('expected = fondo + ventas - compras; counted y variance', () {
       final CurrentShift shift = CurrentShift(
-        openingFloatCop: 50000,
-        coinsCop: 500,
+        openingFloat: 50000,
+        coins: 500,
         noteCounts: <int, int>{
           2000: 2,
           5000: 0,
@@ -111,24 +154,24 @@ void main() {
           LedgerEntry(
             id: 1,
             kind: EntryKind.sale,
-            amountCop: 12000,
+            amount: 12000,
             note: 'Venta',
             createdAt: DateTime(2026, 1, 1),
           ),
           LedgerEntry(
             id: 2,
             kind: EntryKind.purchase,
-            amountCop: 7000,
+            amount: 7000,
             note: 'Compra',
             createdAt: DateTime(2026, 1, 1),
           ),
         ],
       );
-      expect(shift.salesCop, 12000);
-      expect(shift.purchasesCop, 7000);
-      expect(shift.expectedCop, 55000);
-      expect(shift.countedCop, 54500);
-      expect(shift.varianceCop, -500);
+      expect(shift.sales, 12000);
+      expect(shift.purchases, 7000);
+      expect(shift.expected, 55000);
+      expect(shift.counted, 54500);
+      expect(shift.variance, -500);
     });
   });
 
@@ -143,7 +186,7 @@ void main() {
 
     test('sin datos guardados devuelve turno vacío limpio', () async {
       final result = await repo.loadState();
-      expect(result.currentShift.openingFloatCop, 0);
+      expect(result.currentShift.openingFloat, 0);
       expect(result.currentShift.entries, isEmpty);
       expect(result.history, isEmpty);
       expect(result.recoveredFromCorruption, isFalse);
@@ -155,7 +198,7 @@ void main() {
           '{esto no es json';
       final result = await repo.loadState();
       expect(result.recoveredFromCorruption, isTrue);
-      expect(result.currentShift.openingFloatCop, 0);
+      expect(result.currentShift.openingFloat, 0);
       expect(result.currentShift.entries, isEmpty);
     });
 
@@ -164,7 +207,7 @@ void main() {
       store.data[SharedPreferencesShiftRepository.historyKey] = '###';
       final result = await repo.loadState();
       expect(result.recoveredFromCorruption, isTrue);
-      expect(result.currentShift.openingFloatCop, 30000);
+      expect(result.currentShift.openingFloat, 30000);
       expect(result.history, isEmpty);
     });
 
@@ -175,12 +218,12 @@ void main() {
       await repo.setNoteCount(50000, 2);
       final LedgerEntry entry = await repo.addEntry(
         kind: EntryKind.sale,
-        amountCop: 15000,
+        amount: 15000,
         note: 'Venta mostrador',
       );
       await repo.addEntry(
         kind: EntryKind.purchase,
-        amountCop: 6000,
+        amount: 6000,
         note: 'Compra proveedor',
       );
 
@@ -193,24 +236,24 @@ void main() {
 
       final result = await repo.loadState();
       final CurrentShift shift = result.currentShift;
-      expect(shift.openingFloatCop, 40000);
-      expect(shift.coinsCop, 2500);
+      expect(shift.openingFloat, 40000);
+      expect(shift.coins, 2500);
       expect(shift.noteCounts[50000], 2);
-      expect(shift.salesCop, 15000);
-      expect(shift.purchasesCop, 6000);
-      expect(shift.expectedCop, 49000);
+      expect(shift.sales, 15000);
+      expect(shift.purchases, 6000);
+      expect(shift.expected, 49000);
 
       await repo.deleteEntry(entry.id);
       final afterDelete = await repo.loadState();
       expect(afterDelete.currentShift.entries, hasLength(1));
-      expect(afterDelete.currentShift.salesCop, 0);
+      expect(afterDelete.currentShift.sales, 0);
     });
 
     test('validaciones de escritura lanzan ArgumentError', () async {
       expect(
         () => repo.addEntry(
           kind: EntryKind.sale,
-          amountCop: 0,
+          amount: 0,
           note: 'Inválida',
         ),
         throwsArgumentError,
@@ -228,7 +271,7 @@ void main() {
       await repo.setOpeningFloat(20000);
       await repo.addEntry(
         kind: EntryKind.sale,
-        amountCop: 10000,
+        amount: 10000,
         note: 'Venta',
       );
       final CurrentShift before = (await repo.loadState()).currentShift;
@@ -236,18 +279,18 @@ void main() {
         id: 42,
         createdAt: DateTime(2026, 6, 1, 18, 0),
       );
-      expect(snapshot.expectedCop, 30000);
+      expect(snapshot.expected, 30000);
       await repo.saveClosing(snapshot);
 
       final CurrentShift fresh =
-          await repo.resetCurrentShift(newOpeningFloatCop: 30000);
-      expect(fresh.openingFloatCop, 30000);
+          await repo.resetCurrentShift(newOpeningFloat: 30000);
+      expect(fresh.openingFloat, 30000);
       expect(fresh.entries, isEmpty);
 
       final result = await repo.loadState();
       expect(result.history, hasLength(1));
       expect(result.history.single.id, 42);
-      expect(result.history.single.salesCop, 10000);
+      expect(result.history.single.sales, 10000);
       expect(
         store.data.containsKey(SharedPreferencesShiftRepository.historyKey),
         isTrue,
@@ -256,9 +299,9 @@ void main() {
 
     test('deleteClosing elimina solo el cierre indicado y persiste', () async {
       ShiftSnapshot snap(int id) => CurrentShift(
-            openingFloatCop: 10000,
+            openingFloat: 10000,
             noteCounts: <int, int>{
-              for (final int d in denominations) d: 0,
+              for (final int d in CurrencyConfig.cop.denominations) d: 0,
             },
             entries: const <LedgerEntry>[],
           ).toSnapshot(id: id, createdAt: DateTime(2026, 1, 1));
@@ -276,7 +319,7 @@ void main() {
       await repo.setOpeningFloat(50000);
       await repo.addEntry(
         kind: EntryKind.sale,
-        amountCop: 10000,
+        amount: 10000,
         note: 'Venta',
       );
       final ShiftSnapshot snap = (await repo.loadState())
@@ -284,8 +327,16 @@ void main() {
           .toSnapshot(id: 7, createdAt: DateTime(2026, 1, 1));
       await repo.saveClosing(snap);
 
+      await repo.saveCurrencyConfig(CurrencyConfig.usd);
+
       await repo.clearAllData();
 
+      expect(
+        store.data.containsKey(
+          SharedPreferencesShiftRepository.currencyConfigKey,
+        ),
+        isFalse,
+      );
       expect(
         store.data.containsKey(
           SharedPreferencesShiftRepository.currentShiftKey,
@@ -297,17 +348,63 @@ void main() {
         isFalse,
       );
       final result = await repo.loadState();
-      expect(result.currentShift.openingFloatCop, 0);
+      expect(result.currentShift.openingFloat, 0);
       expect(result.currentShift.entries, isEmpty);
       expect(result.history, isEmpty);
       expect(result.recoveredFromCorruption, isFalse);
     });
 
+    test('cambiar de moneda reinicia el turno y conserva el historial',
+        () async {
+      await repo.setOpeningFloat(50000);
+      await repo.addEntry(
+        kind: EntryKind.sale,
+        amount: 10000,
+        note: 'Venta COP',
+      );
+      final ShiftSnapshot snap = (await repo.loadState())
+          .currentShift
+          .toSnapshot(id: 11, createdAt: DateTime(2026, 1, 1));
+      await repo.saveClosing(snap);
+
+      await repo.saveCurrencyConfig(CurrencyConfig.usd);
+
+      final result = await repo.loadState();
+      expect(result.currencyConfig.isoCode, 'USD');
+      expect(result.currentShift.currency.isoCode, 'USD');
+      expect(result.currentShift.entries, isEmpty);
+      expect(result.currentShift.openingFloat, 0);
+      expect(result.history, hasLength(1));
+      expect(result.history.single.currency.isoCode, 'COP');
+    });
+
+    test('editar denominaciones remapea el conteo conservando el turno',
+        () async {
+      await repo.setOpeningFloat(20000);
+      await repo.setNoteCount(2000, 4);
+      await repo.setNoteCount(5000, 2);
+
+      final CurrencyConfig edited = CurrencyConfig.cop.copyWith(
+        denominations: <int>[2000, 10000],
+      );
+      await repo.saveCurrencyConfig(edited);
+
+      final result = await repo.loadState();
+      expect(result.currentShift.openingFloat, 20000);
+      expect(result.currentShift.noteCounts[2000], 4);
+      expect(result.currentShift.noteCounts.containsKey(5000), isFalse);
+      expect(result.currentShift.noteCounts[10000], 0);
+      expect(
+        result.currentShift.currency.denominations,
+        <int>[2000, 10000],
+      );
+    });
+
     test('reset sin fondo vuelve a apertura 0', () async {
       await repo.setOpeningFloat(12345);
       final CurrentShift fresh = await repo.resetCurrentShift();
-      expect(fresh.openingFloatCop, 0);
-      expect((await repo.loadState()).currentShift.openingFloatCop, 0);
+      expect(fresh.openingFloat, 0);
+      expect((await repo.loadState()).currentShift.openingFloat, 0);
     });
   });
 
@@ -316,8 +413,8 @@ void main() {
       // Esperado: 50000 - 2500 = 47500. Contado: 2000 + 5000 + 2×20000
       // + 500 monedas = 47500 -> diferencia exacta.
       final ShiftSnapshot snapshot = CurrentShift(
-        openingFloatCop: 50000,
-        coinsCop: 500,
+        openingFloat: 50000,
+        coins: 500,
         noteCounts: <int, int>{
           2000: 1,
           5000: 1,
@@ -330,7 +427,7 @@ void main() {
           LedgerEntry(
             id: 1,
             kind: EntryKind.purchase,
-            amountCop: 2500,
+            amount: 2500,
             note: 'Compra',
             createdAt: DateTime(2026, 1, 1),
           ),
