@@ -34,17 +34,19 @@ class VersionPublicada {
 /// Es la única llamada de red de Smart Calculator: sin red todo se ignora
 /// en silencio y la app sigue funcionando igual (offline-first).
 class Actualizaciones {
-  /// Repo público de releases (la consulta es anónima). Si algún día vuelve
-  /// a privado, hay que apuntar a un repo público de descargas.
+  /// Repo público central de APKs de varias apps (consulta anónima).
+  /// Las releases de esta app se etiquetan `smart-calculator-v1.0.1`.
   static const String duenoRepo =
-      'OscarFabianAnguchoVega242005/Smart-Calculator';
+      'OscarFabianAnguchoVega242005/mis-aplicaciones-apk';
   static const String _api =
-      'https://api.github.com/repos/$duenoRepo/releases/latest';
-  static const String urlDescarga =
-      'https://github.com/$duenoRepo/releases/latest';
+      'https://api.github.com/repos/$duenoRepo/releases?per_page=50';
+  static const String urlDescarga = 'https://github.com/$duenoRepo/releases';
 
   /// Prefijo del título de cada release: `Smart Calculator X.Y.Z`.
   static const String prefijoTitulo = 'Smart Calculator';
+
+  /// Prefijo de etiqueta de esta app (se compara en minúsculas).
+  static const String prefijoEtiqueta = 'smart-calculator-v';
 
   /// Nombre exacto del asset APK adjunto a cada release.
   static const String nombreAsset = 'SmartCalculator.apk';
@@ -85,14 +87,17 @@ class Actualizaciones {
   }
 
   /// Extrae la versión de una release: el título
-  /// "Smart Calculator 1.0.6" (que el workflow sincroniza con el APK) o,
-  /// si no, la etiqueta "v1.0.6".
+  /// "Smart Calculator 1.0.6" o, si no, el número final de la etiqueta
+  /// "smart-calculator-v1.0.6".
   static VersionPublicada? desdeRelease(Map<String, dynamic> r) {
     final titulo = RegExp(
       r'(?:^|\s)v?(\d+(?:\.\d+){1,3})\s*$',
     ).firstMatch('${r['name'] ?? ''}');
     final version = titulo?.group(1) ??
-        '${r['tag_name'] ?? ''}'.replaceFirst(RegExp(r'^[vV]'), '').trim();
+        RegExp(r'v?(\d+(?:\.\d+){1,3})$')
+            .firstMatch('${r['tag_name'] ?? ''}'.trim())
+            ?.group(1) ??
+        '';
     if (!RegExp(r'^\d+(\.\d+){1,3}$').hasMatch(version)) return null;
 
     Map<String, dynamic>? apk;
@@ -121,17 +126,51 @@ class Actualizaciones {
   static bool _instalaEnLaApp(VersionPublicada v) =>
       !kIsWeb && Platform.isAndroid && descargaDirectaDisponible(v);
 
-  /// Consulta la última versión publicada. Null si no hay red o GitHub falla.
+  /// De todas las releases del repo central, la versión más alta de esta
+  /// app (ignora borradores, pre-releases y las releases de otras apps).
+  static VersionPublicada? masReciente(List<dynamic> releases) {
+    VersionPublicada? mejor;
+    for (final r in releases) {
+      if (r is! Map<String, dynamic>) continue;
+      if (r['draft'] == true || r['prerelease'] == true) continue;
+      final tag = '${r['tag_name'] ?? ''}'.toLowerCase();
+      if (!tag.startsWith(prefijoEtiqueta)) continue;
+      final v = desdeRelease(r);
+      if (v != null &&
+          (mejor == null || comparar(v.version, mejor.version) > 0)) {
+        mejor = v;
+      }
+    }
+    return mejor;
+  }
+
+  // Última respuesta de GitHub: con la "ETag" se pregunta "¿cambió algo?" y,
+  // si no cambió, GitHub responde 304 sin contenido.
+  static String? _etag;
+  static VersionPublicada? _ultimaConocida;
+
+  /// Consulta la última versión publicada de esta app en el repo central.
+  /// Null si no hay red, GitHub falla o aún no hay releases de la app.
   static Future<VersionPublicada?> ultimaPublicada() async {
     try {
       final r = await Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 10),
           receiveTimeout: const Duration(seconds: 10),
-          headers: {'Accept': 'application/vnd.github+json'},
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            if (_etag != null && _ultimaConocida != null)
+              'If-None-Match': _etag!,
+          },
+          validateStatus: (c) => c != null && (c == 304 || c < 300),
         ),
-      ).get<Map<String, dynamic>>(_api);
-      return r.data == null ? null : desdeRelease(r.data!);
+      ).get<List<dynamic>>(_api);
+      if (r.statusCode == 304) return _ultimaConocida;
+      if (r.data == null) return null;
+      final ultima = masReciente(r.data!);
+      _etag = r.headers.value('etag');
+      _ultimaConocida = ultima;
+      return ultima;
     } catch (_) {
       return null;
     }

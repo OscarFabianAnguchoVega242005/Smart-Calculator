@@ -27,22 +27,22 @@ storeFile=RUTA_ABSOLUTA_FUERA_DEL_REPO
 ```
 
 3. Comprueba que el archivo existe y que `git status` no lo lista (está en `.gitignore`, junto con `*.jks`/`*.keystore`), y ejecuta `flutter clean; flutter pub get; flutter build apk --release`.
-4. APK firmado: `build/app/outputs/flutter-apk/app-release.apk`. Huella SHA-256 del certificado (pública, es el valor de la variable `APK_CERT_SHA256` del repo): `7b295a74daa0e4b0261784914e74daf43a3c2e9ab6d905580a37304fdd1fdf9d` — idéntica a la del APK de SmartTank. Verifica con `apksigner verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk`.
+4. APK firmado: `build/app/outputs/flutter-apk/app-release.apk`. Huella SHA-256 del certificado (pública): `7b295a74daa0e4b0261784914e74daf43a3c2e9ab6d905580a37304fdd1fdf9d` — idéntica a la del APK de SmartTank. Verifica con `apksigner verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk`.
 5. No publiques el keystore ni contraseñas en el repositorio, issues, logs, artefactos o releases. En GitHub Actions usa Secrets/vars, minimiza permisos y no imprimas propiedades.
 
 Gradle lee `android/key.properties` si existe; la configuración está en `android/app/build.gradle`. Sin esa clave, cualquier tarea de release aborta antes de compilar.
 
 ## Actualizaciones dentro de la app
 
-La app consulta **GitHub Releases de este mismo repo (público)** — `GET /repos/OscarFabianAnguchoVega242005/Smart-Calculator/releases/latest` — al abrir, al volver a primer plano y cada hora (mínimo 10 min entre consultas, timeout 10 s). Si hay versión nueva: punto rojo en el botón de actualizar del AppBar y diálogo *“Smart Calculator X.Y.Z disponible”* como máximo una vez al día por versión. La descarga va con barra de progreso a la caché interna, se verifica contra el SHA-256 publicado en la release (campo `digest` del asset), el paquete y la firma, y recién ahí se abre el instalador de Android instalando **encima** de la app actual (datos conservados). Sin red o ante cualquier fallo: silencio total al abrir (la app es offline-first) y, si la descarga falla, ofrece abrir la página de releases. Constantes centralizadas en `lib/services/actualizaciones.dart` (dueño/repo, asset `SmartCalculator.apk`, canal `smartcalculator/instalador`). La revisión manual está en el botón de actualización del AppBar y en **Ajustes → Buscar actualizaciones** (ahí también se ve la versión actual instalada).
+La app consulta las **releases públicas del repo central `mis-aplicaciones-apk`** — `GET /repos/OscarFabianAnguchoVega242005/mis-aplicaciones-apk/releases?per_page=50` con ETag — al abrir, al volver a primer plano y cada hora (mínimo 10 min entre consultas, timeout 10 s), y se queda con la versión más alta de *esta* app (etiquetas `smart-calculator-vX.Y.Z`, ignorando borradores, pre-releases y las releases de otras apps). Si hay versión nueva: punto rojo en el botón de actualizar del AppBar y diálogo *“Smart Calculator X.Y.Z disponible”* como máximo una vez al día por versión. La descarga va con barra de progreso a la caché interna, se verifica contra el SHA-256 publicado en la release (campo `digest` del asset), el paquete y la firma, y recién ahí se abre el instalador de Android instalando **encima** de la app actual (datos conservados). Sin red o ante cualquier fallo: silencio total al abrir (la app es offline-first) y, si la descarga falla, ofrece abrir la página de releases. Constantes centralizadas en `lib/services/actualizaciones.dart` (repo central, asset `SmartCalculator.apk`, prefijo de etiqueta `smart-calculator-v`, canal `smartcalculator/instalador`). La revisión manual está en el botón de actualización del AppBar y en **Ajustes → Buscar actualizaciones** (ahí también se ve la versión actual instalada).
 
 **Publicar una versión nueva:**
 
 1. Sube `version` en `pubspec.yaml` (p. ej. `1.0.1+2`): el `versionName` es el que compara la app y el `versionCode` (tras el `+`) debe aumentar siempre.
 2. `flutter build apk --release`, renombra el APK a `SmartCalculator.apk`.
-3. Crea en GitHub Releases la etiqueta `vX.Y.Z`, título `Smart Calculator X.Y.Z` y adjunta `SmartCalculator.apk`.
-4. El workflow `.github/workflows/sync-apk-version.yml` valida el paquete (`com.devpro.smartcalculator`), sincroniza el título con el `versionName` del APK, verifica SHA-256 y certificado contra la variable `APK_CERT_SHA256`, y publica `SmartCalculator.apk.sha256`.
-5. El repo debe seguir **público** (la consulta es anónima). Si algún día vuelve a privado, hay que mover las constantes a un repo público de descargas.
+3. Antes de subir, valida el APK a mano: `apksigner verify --print-certs` debe mostrar la huella de la sección de firma, y el paquete debe ser `com.devpro.smartcalculator` (`aapt dump badging SmartCalculator.apk | head -1`).
+4. En el repo **mis-aplicaciones-apk** → *Releases → Draft a new release*: etiqueta `smart-calculator-vX.Y.Z` (sobre `main`), título `Smart Calculator X.Y.Z`, adjunta `SmartCalculator.apk` y notas de la versión; publica. GitHub calcula solo el `digest` SHA-256 del asset.
+5. El repo central debe seguir **público** (la consulta es anónima). Ahí conviven, cada uno con su prefijo de etiqueta, Gestor Dinero, Lector QR Pro y Rápido Cobro.
 
 ## Privacidad y seguridad
 
@@ -64,4 +64,4 @@ La app consulta **GitHub Releases de este mismo repo (público)** — `GET /repo
 
 ## Limitaciones conocidas
 
-No hay sincronización entre dispositivos ni múltiples turnos abiertos simultáneamente; el flujo de nuevo turno borra los movimientos activos, conservando los cierres. Las actualizaciones dentro de la app dependen de que este repositorio siga público y de publicar cada release con su `SmartCalculator.apk` (ver *Actualizaciones dentro de la app*); el flujo completo de descarga e instalación encima queda por probar contra la primera release publicada. Antes de publicar en Play Store, revisar firma final, accesibilidad en dispositivo objetivo, política de privacidad de distribución y pruebas de instalación en Android real.
+No hay sincronización entre dispositivos ni múltiples turnos abiertos simultáneamente; el flujo de nuevo turno borra los movimientos activos, conservando los cierres. Las actualizaciones dentro de la app dependen de que el repo central `mis-aplicaciones-apk` siga público y de publicar cada release ahí con su `SmartCalculator.apk` (ver *Actualizaciones dentro de la app*); el flujo completo de descarga e instalación encima queda por probar contra la primera release publicada. Antes de publicar en Play Store, revisar firma final, accesibilidad en dispositivo objetivo, política de privacidad de distribución y pruebas de instalación en Android real.
