@@ -30,6 +30,8 @@ class CalculatorPanel extends StatefulWidget {
 
 class _CalculatorPanelState extends State<CalculatorPanel> {
   static const List<String> _operators = <String>['+', '−', '×', '÷'];
+  static const double _keyHeight = 60;
+  static const double _keyGap = spaceSm;
 
   String _expression = '';
   String _display = '0';
@@ -120,123 +122,174 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
   @override
   Widget build(BuildContext context) {
     final int? result = _result;
-    return Padding(
-      padding: const EdgeInsets.all(16),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(spaceLg),
       child: Column(
         children: <Widget>[
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: appSurface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: hairlineBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Text(
-                  _expression.isEmpty
-                      ? 'Toca los números para calcular'
-                      : _expression,
-                  style: const TextStyle(color: mutedColor),
-                ),
-                const SizedBox(height: 12),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    _display,
-                    style: const TextStyle(
-                      fontSize: 38,
-                      fontWeight: FontWeight.w700,
-                    ),
+          _buildDisplay(),
+          const SizedBox(height: spaceLg),
+          _buildKeypad(),
+          const SizedBox(height: spaceLg),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  onPressed: _canTransfer
+                      ? () => widget.onTransfer(EntryKind.sale, result!)
+                      : null,
+                  child: const Text(
+                    'Agregar como venta',
+                    textAlign: TextAlign.center,
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            // Ajusta el aspecto de celda al alto disponible para que las
-            // 5 filas (incluido '=') quepan siempre sin recorte.
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                const double spacing = 8;
-                const int rows = 5;
-                final double cellWidth =
-                    (constraints.maxWidth - spacing * 3) / 4;
-                final double cellHeight =
-                    (constraints.maxHeight - spacing * (rows - 1)) / rows;
-                final double aspectRatio =
-                    cellHeight > 0 ? cellWidth / cellHeight : 1.0;
-                return GridView.count(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: spacing,
-                  crossAxisSpacing: spacing,
-                  childAspectRatio: aspectRatio,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: _buildKeys(),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: <Widget>[
-              OutlinedButton(
-                onPressed: _canTransfer
-                    ? () => widget.onTransfer(EntryKind.sale, result!)
-                    : null,
-                child: const Text('Agregar como venta'),
               ),
-              OutlinedButton(
-                onPressed: _canTransfer
-                    ? () => widget.onTransfer(EntryKind.purchase, result!)
-                    : null,
-                child: const Text('Agregar como compra'),
-              ),
-              TextButton(
-                onPressed:
-                    _canSetOpening ? () => widget.onOpening(result!) : null,
-                child: const Text('Usar como fondo inicial'),
+              const SizedBox(width: spaceSm),
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    foregroundColor: purchaseColor,
+                    side: BorderSide(
+                      color: _canTransfer ? purchaseColor : hairlineBorder,
+                    ),
+                  ),
+                  onPressed: _canTransfer
+                      ? () => widget.onTransfer(EntryKind.purchase, result!)
+                      : null,
+                  child: const Text(
+                    'Agregar como compra',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: spaceSm),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed:
+                  _canSetOpening ? () => widget.onOpening(result!) : null,
+              child: const Text('Usar como fondo inicial'),
+            ),
           ),
         ],
       ),
     );
   }
 
-  List<Widget> _buildKeys() {
-    const List<String> keys = <String>[
-      '7', '8', '9', '÷', //
-      '4', '5', '6', '×', //
-      '1', '2', '3', '−', //
-      'C', '0', '⌫', '+', //
-      '', '', '=', '',
-    ];
-    return keys.map((String k) {
-      if (k.trim().isEmpty) {
-        return const SizedBox.shrink();
-      }
-      final bool isOperator = _operators.contains(k) || k == '=';
-      return FilledButton(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          backgroundColor:
-              isOperator ? accentColor.withValues(alpha: 0.2) : appSurface,
-          foregroundColor: isOperator ? accentColor : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+  Widget _buildDisplay() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: spaceXl,
+        vertical: spaceLg,
+      ),
+      decoration: BoxDecoration(
+        color: appSurface,
+        borderRadius: BorderRadius.circular(radiusLg),
+        border: Border.all(color: hairlineBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          Text(
+            _expression.isEmpty
+                ? 'Toca los números para calcular'
+                : _expression,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: mutedColor, fontSize: 14),
           ),
+          const SizedBox(height: spaceMd),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              _display,
+              style: const TextStyle(
+                fontSize: 44,
+                fontWeight: FontWeight.w600,
+                fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKeypad() {
+    const List<List<String>> rows = <List<String>>[
+      <String>['7', '8', '9', '÷'],
+      <String>['4', '5', '6', '×'],
+      <String>['1', '2', '3', '−'],
+      <String>['C', '0', '⌫', '+'],
+    ];
+    return Column(
+      children: <Widget>[
+        for (final List<String> row in rows) ...<Widget>[
+          SizedBox(
+            height: _keyHeight,
+            child: Row(
+              children: <Widget>[
+                for (int i = 0; i < row.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: _keyGap),
+                  Expanded(child: _buildKey(row[i])),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: _keyGap),
+        ],
+        SizedBox(
+          height: _keyHeight,
+          width: double.infinity,
+          child: _buildKey('='),
         ),
-        onPressed: () => _press(k),
-        child: Text(k, style: const TextStyle(fontSize: 22)),
-      );
-    }).toList();
+      ],
+    );
+  }
+
+  Widget _buildKey(String k) {
+    final bool isOperator = _operators.contains(k);
+    final bool isEquals = k == '=';
+    final bool isClear = k == 'C';
+
+    Color background = appSurfaceHigh;
+    Color foreground = Colors.white;
+    if (isEquals) {
+      background = accentColor;
+      foreground = const Color(0xFF04140D);
+    } else if (isOperator) {
+      background = accentColor.withValues(alpha: 0.18);
+      foreground = accentColor;
+    } else if (isClear) {
+      background = dangerColor.withValues(alpha: 0.14);
+      foreground = dangerColor;
+    }
+
+    return FilledButton(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(minTouch, minTouch),
+        padding: EdgeInsets.zero,
+        backgroundColor: background,
+        foregroundColor: foreground,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusLg),
+        ),
+      ),
+      onPressed: () => _press(k),
+      child: Text(
+        k,
+        style: TextStyle(
+          fontSize: isEquals || isOperator ? 26 : 24,
+          fontWeight: isEquals ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+    );
   }
 }

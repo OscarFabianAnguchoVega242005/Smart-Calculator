@@ -131,13 +131,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// El estilo del SnackBar (flotante, superficie oscura, borde) viene del
+  /// tema; aquí solo se muestra el texto.
   void _message(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(text),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: appSurface,
-      ),
+      SnackBar(content: Text(text)),
     );
   }
 
@@ -183,7 +181,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        backgroundColor: appSurface,
         title: const Text('¿Iniciar un turno nuevo?'),
         content: const Text(
           'El turno actual se reiniciará con el efectivo contado del '
@@ -225,64 +222,16 @@ class _HomeScreenState extends State<HomeScreen> {
     required int initialValue,
     required bool allowZero,
     required void Function(int value) onValue,
-  }) async {
-    final TextEditingController controller =
-        TextEditingController(text: '$initialValue');
-    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-    final int min = allowZero ? 0 : 1;
-    await showDialog<void>(
+  }) {
+    return showDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        backgroundColor: appSurface,
-        title: Text(title),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            inputFormatters: <TextInputFormatter>[
-              FilteringTextInputFormatter.digitsOnly,
-            ],
-            decoration: const InputDecoration(
-              labelText: 'Monto en pesos',
-              prefixText: r'$ ',
-            ),
-            validator: (String? value) {
-              final int? parsed = int.tryParse(value ?? '');
-              if (parsed == null || parsed < min || parsed > maxAmountCop) {
-                return 'Ingresa un monto válido '
-                    '($min a 1.000 millones).';
-              }
-              return null;
-            },
-            onFieldSubmitted: (_) {
-              if (formKey.currentState!.validate()) {
-                onValue(int.parse(controller.text));
-                Navigator.pop(ctx);
-              }
-            },
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                onValue(int.parse(controller.text));
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
+      builder: (BuildContext ctx) => _AmountDialog(
+        title: title,
+        initialValue: initialValue,
+        min: allowZero ? 0 : 1,
+        onSubmit: onValue,
       ),
     );
-    controller.dispose();
   }
 
   Future<void> _showNewEntryDialog(
@@ -297,92 +246,27 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-    final TextEditingController amountController = TextEditingController();
-    final TextEditingController noteController = TextEditingController(
-      text: kind == EntryKind.sale ? 'Venta rápida' : 'Compra rápida',
-    );
-    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
     await showDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        backgroundColor: appSurface,
-        title: Text(
-          kind == EntryKind.sale ? 'Agregar venta' : 'Agregar compra',
-        ),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TextFormField(
-                controller: amountController,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.next,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly,
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Monto en pesos',
-                  prefixText: r'$ ',
-                ),
-                validator: (String? value) {
-                  final int? parsed = int.tryParse(value ?? '');
-                  if (parsed == null || parsed < 1 || parsed > maxAmountCop) {
-                    return 'Monto requerido (1 a 1.000 millones).';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteController,
-                maxLength: 60,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(
-                  labelText: 'Nota (opcional)',
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!formKey.currentState!.validate()) {
-                return;
-              }
-              final int amount = int.parse(amountController.text);
-              final String note = noteController.text.trim();
-              Navigator.pop(ctx);
-              _addEntry(
-                kind,
-                amount,
-                note.isEmpty
-                    ? (kind == EntryKind.sale
-                        ? 'Venta rápida'
-                        : 'Compra rápida')
-                    : note,
-              );
-            },
-            child: const Text('Agregar'),
-          ),
-        ],
+      builder: (BuildContext ctx) => _NewEntryDialog(
+        kind: kind,
+        onSubmit: (int amount, String note) {
+          _addEntry(
+            kind,
+            amount,
+            note.isEmpty
+                ? (kind == EntryKind.sale ? 'Venta rápida' : 'Compra rápida')
+                : note,
+          );
+        },
       ),
     );
-    amountController.dispose();
-    noteController.dispose();
   }
 
   Future<bool> _confirmDelete() async {
     final bool? result = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        backgroundColor: appSurface,
         title: const Text('¿Eliminar movimiento?'),
         content: const Text('Esta acción no se puede deshacer.'),
         actions: <Widget>[
@@ -392,6 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: dangerColor),
             child: const Text('Eliminar'),
           ),
         ],
@@ -406,17 +291,27 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 68,
+        titleSpacing: spaceLg,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(_tabTitles[_tab]),
+            Text(
+              _tabTitles[_tab],
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 2),
             const Text(
               'Fondo, ventas, compras y conteo COP',
-              style: TextStyle(fontSize: 10, color: mutedColor),
+              style: TextStyle(fontSize: 12, color: mutedColor),
             ),
           ],
         ),
         backgroundColor: appBackground,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -439,30 +334,40 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (int index) => setState(() => _tab = index),
-        destinations: const <NavigationDestination>[
-          NavigationDestination(
-            icon: Icon(Icons.point_of_sale_outlined),
-            selectedIcon: Icon(Icons.point_of_sale),
-            label: 'Turno',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: 'Movimientos',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calculate_outlined),
-            selectedIcon: Icon(Icons.calculate),
-            label: 'Calculadora',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history),
-            label: 'Cierres',
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: hairlineBorder)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          backgroundColor: appSurface,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: accentColor.withValues(alpha: 0.18),
+          height: 68,
+          onDestinationSelected: (int index) => setState(() => _tab = index),
+          destinations: const <NavigationDestination>[
+            NavigationDestination(
+              icon: Icon(Icons.point_of_sale_outlined),
+              selectedIcon: Icon(Icons.point_of_sale, color: accentColor),
+              label: 'Turno',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long, color: accentColor),
+              label: 'Movimientos',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calculate_outlined),
+              selectedIcon: Icon(Icons.calculate, color: accentColor),
+              label: 'Calculadora',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.history),
+              selectedIcon: Icon(Icons.history, color: accentColor),
+              label: 'Cierres',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -470,14 +375,31 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildErrorState() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(spaceXl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(Icons.error_outline, size: 40, color: dangerColor),
-            const SizedBox(height: 12),
-            Text(_error!, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: appSurface,
+                shape: BoxShape.circle,
+                border: Border.all(color: dangerColor),
+              ),
+              child: const Icon(
+                Icons.error_outline,
+                size: 32,
+                color: dangerColor,
+              ),
+            ),
+            const SizedBox(height: spaceLg),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(height: 1.4),
+            ),
+            const SizedBox(height: spaceLg),
             FilledButton(onPressed: _load, child: const Text('Reintentar')),
           ],
         ),
@@ -488,30 +410,43 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildRecoveredBanner() {
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.fromLTRB(spaceLg, spaceMd, spaceLg, 0),
+      padding: const EdgeInsets.fromLTRB(spaceMd, spaceMd, spaceMd, spaceXs),
       decoration: BoxDecoration(
         color: appSurface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(radiusMd),
         border: Border.all(color: dangerColor),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(Icons.warning_amber_outlined, color: dangerColor),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Los datos locales del turno estaban dañados o ilegibles. '
-              'Se inició un turno vacío para no bloquearte; los cierres '
-              'legibles del historial se conservaron.',
-              style: const TextStyle(fontSize: 13),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Icon(Icons.warning_amber_outlined, color: dangerColor),
+              const SizedBox(width: spaceMd),
+              const Expanded(
+                child: Text(
+                  'Los datos locales del turno estaban dañados o ilegibles. '
+                  'Se inició un turno vacío para no bloquearte; los cierres '
+                  'legibles del historial se conservaron.',
+                  style: TextStyle(fontSize: 13, height: 1.35),
+                ),
+              ),
+            ],
           ),
-          TextButton(onPressed: _load, child: const Text('Reintentar')),
-          TextButton(
-            onPressed: () => setState(() => _bannerDismissed = true),
-            child: const Text('Entendido'),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: spaceXs,
+              children: <Widget>[
+                TextButton(onPressed: _load, child: const Text('Reintentar')),
+                TextButton(
+                  onPressed: () => setState(() => _bannerDismissed = true),
+                  child: const Text('Entendido'),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -529,7 +464,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(spaceLg),
         children: <Widget>[
           Row(
             children: <Widget>[
@@ -540,7 +476,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Colors.white,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: spaceSm),
               Expanded(
                 child: KpiCard(
                   title: 'Contado',
@@ -548,7 +484,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: accentColor,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: spaceSm),
               Expanded(
                 child: KpiCard(
                   title: varianceTitle,
@@ -558,7 +494,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: spaceMd),
           _sectionHeader(
             'Fondo inicial',
             trailing: TextButton(
@@ -566,43 +502,52 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Text('Reiniciar a 0'),
             ),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Apertura'),
-            subtitle: const Text(
-              'Efectivo inicial del turno (opcional, por defecto 0)',
-              style: TextStyle(color: mutedColor),
-            ),
-            trailing: TextButton(
-              onPressed: () => _showAmountDialog(
-                title: 'Fondo inicial',
-                initialValue: _shift.openingFloatCop,
-                allowZero: true,
-                onValue: _setOpening,
+          Card(
+            child: ListTile(
+              title: const Text('Apertura'),
+              subtitle: const Padding(
+                padding: EdgeInsets.only(top: spaceXs),
+                child: Text(
+                  'Efectivo inicial del turno (opcional, por defecto 0)',
+                  style: TextStyle(color: mutedColor, fontSize: 12),
+                ),
               ),
-              child: Text(copFormat.format(_shift.openingFloatCop)),
+              trailing: OutlinedButton(
+                onPressed: () => _showAmountDialog(
+                  title: 'Fondo inicial',
+                  initialValue: _shift.openingFloatCop,
+                  allowZero: true,
+                  onValue: _setOpening,
+                ),
+                child: Text(copFormat.format(_shift.openingFloatCop)),
+              ),
             ),
           ),
           _sectionHeader('Conteo de billetes'),
           ...denominations.map(_buildDenominationRow),
-          const SizedBox(height: 8),
-          _moneyRow(
-            'Monedas / sencillo',
-            _shift.coinsCop,
-            () => _showAmountDialog(
-              title: 'Monedas y sencillo',
-              initialValue: _shift.coinsCop,
-              allowZero: true,
-              onValue: _setCoins,
+          const SizedBox(height: spaceXs),
+          Card(
+            child: _moneyRow(
+              'Monedas / sencillo',
+              _shift.coinsCop,
+              () => _showAmountDialog(
+                title: 'Monedas y sencillo',
+                initialValue: _shift.coinsCop,
+                allowZero: true,
+                onValue: _setCoins,
+              ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: spaceXl),
           FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
             onPressed: _saveClosing,
             icon: const Icon(Icons.save_outlined),
             label: const Text('Guardar cierre de turno'),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: spaceXl),
         ],
       ),
     );
@@ -610,7 +555,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _sectionHeader(String title, {Widget? trailing}) {
     return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 8),
+      padding: const EdgeInsets.only(top: spaceMd, bottom: spaceSm),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -628,24 +573,35 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildDenominationRow(int denomination) {
     final int count = _shift.noteCounts[denomination] ?? 0;
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      margin: const EdgeInsets.only(bottom: spaceSm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: spaceMd,
+        vertical: spaceXs,
+      ),
       decoration: BoxDecoration(
         color: appSurface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(radiusMd),
         border: Border.all(color: hairlineBorder),
       ),
       child: Row(
         children: <Widget>[
           SizedBox(
-            width: 70,
-            child: Text(
-              copFormat.format(denomination),
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            width: 76,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                copFormat.format(denomination),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
             ),
           ),
           IconButton(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            constraints:
+                const BoxConstraints(minWidth: minTouch, minHeight: minTouch),
             onPressed: () => _setNoteCount(
               denomination,
               (count - 1).clamp(0, maxNoteCount),
@@ -654,13 +610,16 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Restar billete',
           ),
           SizedBox(
-            width: 58,
+            width: 60,
+            height: minTouch,
             child: TextFormField(
               key: ValueKey<String>('count_$denomination-$count'),
               initialValue: '$count',
               textAlign: TextAlign.center,
+              textAlignVertical: TextAlignVertical.center,
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               inputFormatters: <TextInputFormatter>[
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),
@@ -668,7 +627,7 @@ class _HomeScreenState extends State<HomeScreen> {
               decoration: const InputDecoration(
                 isDense: true,
                 contentPadding:
-                    EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                    EdgeInsets.symmetric(vertical: 14, horizontal: 4),
               ),
               onFieldSubmitted: (String value) {
                 final int parsed = int.tryParse(value) ?? 0;
@@ -681,7 +640,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           IconButton(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            constraints:
+                const BoxConstraints(minWidth: minTouch, minHeight: minTouch),
             onPressed: () => _setNoteCount(
               denomination,
               (count + 1).clamp(0, maxNoteCount),
@@ -689,10 +649,19 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.add_circle_outline),
             tooltip: 'Sumar billete',
           ),
-          const Spacer(),
-          Text(
-            copFormat.format(denomination * count),
-            style: const TextStyle(color: mutedColor, fontSize: 12),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                copFormat.format(denomination * count),
+                style: const TextStyle(
+                  color: mutedColor,
+                  fontSize: 13,
+                  fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -701,9 +670,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _moneyRow(String label, int value, VoidCallback onTap) {
     return ListTile(
-      contentPadding: EdgeInsets.zero,
       title: Text(label),
-      trailing: TextButton(
+      trailing: OutlinedButton(
         onPressed: onTap,
         child: Text(copFormat.format(value)),
       ),
@@ -717,19 +685,32 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(
+            spaceLg,
+            spaceLg,
+            spaceLg,
+            spaceMd,
+          ),
           child: Row(
             children: <Widget>[
               Expanded(
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
                   onPressed: () => _showNewEntryDialog(EntryKind.sale),
                   icon: const Icon(Icons.add),
                   label: const Text('Venta'),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: spaceMd),
               Expanded(
                 child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    foregroundColor: purchaseColor,
+                    side: const BorderSide(color: purchaseColor),
+                  ),
                   onPressed: () => _showNewEntryDialog(EntryKind.purchase),
                   icon: const Icon(Icons.remove),
                   label: const Text('Compra'),
@@ -738,19 +719,31 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        Wrap(
-          spacing: 8,
-          children: <Widget>[
-            for (final int value in const <int>[5000, 10000, 20000, 50000])
-              ActionChip(
-                label: Text('+ ${copFormat.format(value)}'),
-                onPressed: () =>
-                    _showNewEntryDialog(EntryKind.sale, presetAmountCop: value),
-              ),
-          ],
+        SizedBox(
+          height: minTouch,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: spaceLg),
+            children: <Widget>[
+              for (final int value in const <int>[5000, 10000, 20000, 50000])
+                Padding(
+                  padding: const EdgeInsets.only(right: spaceSm),
+                  child: ActionChip(
+                    backgroundColor: appSurface,
+                    side: const BorderSide(color: hairlineBorder),
+                    labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+                    label: Text('+ ${copFormat.format(value)}'),
+                    onPressed: () => _showNewEntryDialog(
+                      EntryKind.sale,
+                      presetAmountCop: value,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(spaceLg),
           child: Row(
             children: <Widget>[
               Expanded(
@@ -760,7 +753,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: accentColor,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: spaceSm),
               Expanded(
                 child: KpiCard(
                   title: 'Compras',
@@ -778,6 +771,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       'o compra.',
                 )
               : ListView.builder(
+                  padding: const EdgeInsets.only(bottom: spaceLg),
                   itemCount: entries.length,
                   itemBuilder: (BuildContext context, int index) =>
                       _buildEntryTile(entries[index]),
@@ -790,38 +784,62 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildEntryTile(LedgerEntry entry) {
     final bool isSale = entry.kind == EntryKind.sale;
     final Color color = isSale ? accentColor : purchaseColor;
-    return Dismissible(
-      key: ValueKey<int>(entry.id),
-      background: Container(
-        color: Colors.red.shade900,
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.only(left: 20),
-        child: const Icon(Icons.delete_outline),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: spaceLg,
+        vertical: spaceXs,
       ),
-      secondaryBackground: Container(
-        color: Colors.red.shade900,
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        child: const Icon(Icons.delete_outline),
-      ),
-      confirmDismiss: (_) => _confirmDelete(),
-      onDismissed: (_) => _deleteEntry(entry.id),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: color.withValues(alpha: 0.15),
-          child: Icon(
-            isSale ? Icons.arrow_downward : Icons.arrow_upward,
-            color: color,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radiusMd),
+        child: Dismissible(
+          key: ValueKey<int>(entry.id),
+          background: Container(
+            color: Colors.red.shade900,
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.only(left: 20),
+            child: const Icon(Icons.delete_outline),
           ),
-        ),
-        title: Text(entry.note),
-        subtitle: Text(
-          DateFormat('dd/MM/yyyy · HH:mm', 'es_CO').format(entry.createdAt),
-          style: const TextStyle(color: mutedColor),
-        ),
-        trailing: Text(
-          '${isSale ? '+' : '−'} ${copFormat.format(entry.amountCop)}',
-          style: TextStyle(color: color, fontWeight: FontWeight.w600),
+          secondaryBackground: Container(
+            color: Colors.red.shade900,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            child: const Icon(Icons.delete_outline),
+          ),
+          confirmDismiss: (_) => _confirmDelete(),
+          onDismissed: (_) => _deleteEntry(entry.id),
+          child: Material(
+            color: appSurface,
+            child: ListTile(
+              minVerticalPadding: spaceMd,
+              leading: CircleAvatar(
+                backgroundColor: color.withValues(alpha: 0.15),
+                child: Icon(
+                  isSale ? Icons.arrow_downward : Icons.arrow_upward,
+                  color: color,
+                ),
+              ),
+              title: Text(
+                entry.note,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                DateFormat('dd/MM/yyyy · HH:mm', 'es_CO')
+                    .format(entry.createdAt),
+                style: const TextStyle(color: mutedColor, fontSize: 12),
+              ),
+              trailing: Text(
+                '${isSale ? '+' : '−'} ${copFormat.format(entry.amountCop)}',
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -850,7 +868,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(spaceLg),
       itemCount: _history.length,
       itemBuilder: (BuildContext context, int index) =>
           _buildClosingCard(_history[index]),
@@ -860,11 +878,33 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildClosingCard(ShiftSnapshot snapshot) {
     final String summary = formatClosingSummary(snapshot);
     final bool exact = snapshot.varianceCop == 0;
+    final Color varianceColor = exact ? accentColor : dangerColor;
+
+    Widget row(String label, String value, {Color? color, bool bold = false}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: spaceXs),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(label, style: const TextStyle(color: mutedColor)),
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                color: color,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Card(
-      color: appSurface,
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: spaceMd),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(spaceLg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -873,17 +913,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   .format(snapshot.createdAt),
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 12),
-            Text('Esperado  ${copFormat.format(snapshot.expectedCop)}'),
-            Text('Contado    ${copFormat.format(snapshot.countedCop)}'),
-            Text(
-              'Diferencia '
-              '${exact ? 'Exacto' : copFormat.format(snapshot.varianceCop)}',
-              style: TextStyle(color: exact ? accentColor : dangerColor),
+            const SizedBox(height: spaceSm),
+            const Divider(),
+            const SizedBox(height: spaceSm),
+            row('Esperado', copFormat.format(snapshot.expectedCop)),
+            row('Contado', copFormat.format(snapshot.countedCop)),
+            row(
+              'Diferencia',
+              exact ? 'Exacto' : copFormat.format(snapshot.varianceCop),
+              color: varianceColor,
+              bold: true,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: spaceMd),
             Wrap(
-              spacing: 8,
+              spacing: spaceSm,
+              runSpacing: spaceSm,
               children: <Widget>[
                 OutlinedButton.icon(
                   onPressed: () => _shareSummary(summary),
@@ -914,5 +958,191 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _copySummary(String summary) async {
     await Clipboard.setData(ClipboardData(text: summary));
     _message('Cierre copiado. Pégalo en WhatsApp.');
+  }
+}
+
+/// Diálogo de monto cuyo controller vive en el [State].
+///
+/// Se dispone en [State.dispose], cuando la ruta ya salió del árbol por
+/// completo. Disponerlo al completarse el futuro de `showDialog` rompe la
+/// animación de salida: el diálogo se sigue reconstruyendo durante el pop
+/// y escucha un controller ya dispuesto ("used after disposed").
+class _AmountDialog extends StatefulWidget {
+  const _AmountDialog({
+    required this.title,
+    required this.initialValue,
+    required this.min,
+    required this.onSubmit,
+  });
+
+  final String title;
+  final int initialValue;
+  final int min;
+  final void Function(int value) onSubmit;
+
+  @override
+  State<_AmountDialog> createState() => _AmountDialogState();
+}
+
+class _AmountDialogState extends State<_AmountDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.initialValue}');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    widget.onSubmit(int.parse(_controller.text));
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          inputFormatters: <TextInputFormatter>[
+            FilteringTextInputFormatter.digitsOnly,
+          ],
+          decoration: const InputDecoration(
+            labelText: 'Monto en pesos',
+            prefixText: r'$ ',
+          ),
+          validator: (String? value) {
+            final int? parsed = int.tryParse(value ?? '');
+            if (parsed == null ||
+                parsed < widget.min ||
+                parsed > maxAmountCop) {
+              return 'Ingresa un monto válido '
+                  '(${widget.min} a 1.000 millones).';
+            }
+            return null;
+          },
+          onFieldSubmitted: (_) => _submit(),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Guardar')),
+      ],
+    );
+  }
+}
+
+/// Diálogo de venta/compra con controllers propios del [State] (mismo
+/// motivo que [_AmountDialog]: nada se dispone hasta el desmontaje final).
+class _NewEntryDialog extends StatefulWidget {
+  const _NewEntryDialog({required this.kind, required this.onSubmit});
+
+  final EntryKind kind;
+  final void Function(int amountCop, String note) onSubmit;
+
+  @override
+  State<_NewEntryDialog> createState() => _NewEntryDialogState();
+}
+
+class _NewEntryDialogState extends State<_NewEntryDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _amountController;
+  late final TextEditingController _noteController;
+
+  @override
+  void initState() {
+    super.initState();
+    _amountController = TextEditingController();
+    _noteController = TextEditingController(
+      text: widget.kind == EntryKind.sale ? 'Venta rápida' : 'Compra rápida',
+    );
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    final int amount = int.parse(_amountController.text);
+    final String note = _noteController.text.trim();
+    Navigator.pop(context);
+    widget.onSubmit(amount, note);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.kind == EntryKind.sale ? 'Agregar venta' : 'Agregar compra',
+      ),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextFormField(
+              controller: _amountController,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Monto en pesos',
+                prefixText: r'$ ',
+              ),
+              validator: (String? value) {
+                final int? parsed = int.tryParse(value ?? '');
+                if (parsed == null || parsed < 1 || parsed > maxAmountCop) {
+                  return 'Monto requerido (1 a 1.000 millones).';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: spaceMd),
+            TextField(
+              controller: _noteController,
+              maxLength: 60,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(labelText: 'Nota (opcional)'),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Agregar')),
+      ],
+    );
   }
 }

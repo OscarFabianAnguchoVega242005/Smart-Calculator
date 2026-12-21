@@ -17,16 +17,29 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(spaceXl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon ?? Icons.inbox_outlined, size: 40, color: mutedColor),
-            const SizedBox(height: 12),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: appSurface,
+                shape: BoxShape.circle,
+                border: Border.all(color: hairlineBorder),
+              ),
+              child: Icon(
+                icon ?? Icons.inbox_outlined,
+                size: 32,
+                color: mutedColor,
+              ),
+            ),
+            const SizedBox(height: spaceLg),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: mutedColor),
+              style: const TextStyle(color: mutedColor, height: 1.4),
             ),
           ],
         ),

@@ -94,7 +94,9 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
 
     return ShiftLoadResult(
       currentShift: current,
-      history: history,
+      // Más reciente primero, igual que el ORDER BY created_at DESC legacy.
+      // El almacenamiento conserva orden de inserción; solo se invierte aquí.
+      history: history.reversed.toList(),
       recoveredFromCorruption: recovered,
     );
   }
