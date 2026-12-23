@@ -272,6 +272,12 @@ abstract class AppLocalizations {
   /// **'Venta rápida'**
   String get ventaRapida;
 
+  /// No description provided for @verDetalleCierre.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver detalle ({count})'**
+  String verDetalleCierre(int count);
+
   /// No description provided for @compraRapida.
   ///
   /// In es, this message translates to:

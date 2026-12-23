@@ -18,6 +18,7 @@ import '../../l10n/app_localizations.dart';
 import '../app_theme.dart';
 import '../formatting.dart';
 import '../widgets/calculator_panel.dart';
+import '../widgets/closing_entries.dart';
 import '../widgets/closing_share_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/kpi_card.dart';
@@ -1296,6 +1297,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const SizedBox(height: spaceSm),
             const Divider(),
             const SizedBox(height: spaceSm),
+            row(_l10n.fondoInicial,
+                formatMoney(snapshot.openingFloat, snapshot.currency)),
+            row(_l10n.ventas, formatMoney(snapshot.sales, snapshot.currency)),
+            row(_l10n.compras,
+                formatMoney(snapshot.purchases, snapshot.currency)),
             row(_l10n.esperado,
                 formatMoney(snapshot.expected, snapshot.currency)),
             row(_l10n.contado,
@@ -1308,6 +1314,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               color: varianceColor,
               bold: true,
             ),
+            ClosingDetailTile(snapshot: snapshot),
             const SizedBox(height: spaceMd),
             Wrap(
               spacing: spaceSm,

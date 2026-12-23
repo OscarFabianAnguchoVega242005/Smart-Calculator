@@ -216,6 +216,22 @@ class ThousandsSeparatorFormatter extends TextInputFormatter {
   }
 }
 
+/// Movimientos de [kind] que justifican el total del cierre, en orden
+/// cronológico. Vacío en cierres viejos, que solo guardaban totales.
+List<LedgerEntry> closingEntries(ShiftSnapshot snapshot, EntryKind kind) =>
+    snapshot.entries.where((LedgerEntry e) => e.kind == kind).toList()
+      ..sort((LedgerEntry a, LedgerEntry b) {
+        final int byTime = a.createdAt.compareTo(b.createdAt);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
+      });
+
+/// Nota del movimiento, o "Venta rápida"/"Compra rápida" si no tiene.
+String closingEntryLabel(LedgerEntry e, AppLocalizations l10n) {
+  final String note = e.note.trim();
+  if (note.isNotEmpty) return note;
+  return e.kind == EntryKind.sale ? l10n.ventaRapida : l10n.compraRapida;
+}
+
 /// Resumen de cierre listo para copiar/compartir (WhatsApp), en la moneda
 /// con la que se cerró el turno.
 ///
@@ -231,29 +247,10 @@ String formatClosingSummary(ShiftSnapshot snapshot, AppLocalizations l10n) {
       : '${formatMoney(snapshot.variance, config)}'
           ' (${snapshot.variance > 0 ? l10n.sobra : l10n.falta})';
 
-  // Detalle que justifica cada total: movimientos del cierre en orden
-  // cronológico. En cierres viejos (sin movimientos guardados) no hay
-  // líneas de detalle y quedan solo los totales.
-  List<LedgerEntry> ordered(EntryKind kind) {
-    final List<LedgerEntry> list =
-        snapshot.entries.where((LedgerEntry e) => e.kind == kind).toList()
-          ..sort((LedgerEntry a, LedgerEntry b) {
-            final int byTime = a.createdAt.compareTo(b.createdAt);
-            return byTime != 0 ? byTime : a.id.compareTo(b.id);
-          });
-    return list;
-  }
-
-  String entryLabel(LedgerEntry e) {
-    final String note = e.note.trim();
-    if (note.isNotEmpty) return note;
-    return e.kind == EntryKind.sale ? l10n.ventaRapida : l10n.compraRapida;
-  }
-
-  String detailLines(EntryKind kind) => ordered(kind)
+  String detailLines(EntryKind kind) => closingEntries(snapshot, kind)
       .map(
         (LedgerEntry e) =>
-            '• ${entryLabel(e)}: ${formatMoney(e.amount, config)}',
+            '• ${closingEntryLabel(e, l10n)}: ${formatMoney(e.amount, config)}',
       )
       .join('\n');
 

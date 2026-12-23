@@ -29,6 +29,8 @@
   "venta": "Sale",
   "compra": "Purchase",
   "ventaRapida": "Quick sale",
+  "verDetalleCierre": "View details ({count})",
+  "@verDetalleCierre": {"placeholders": {"count": {"type": "int"}}},
   "compraRapida": "Quick purchase",
   "montoLabel": "Amount",
   "notaOpcional": "Note (optional)",

@@ -96,6 +96,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ventaRapida => 'Quick sale';
 
   @override
+  String verDetalleCierre(int count) {
+    return 'View details ($count)';
+  }
+
+  @override
   String get compraRapida => 'Quick purchase';
 
   @override

@@ -29,6 +29,8 @@
   "venta": "Venta",
   "compra": "Compra",
   "ventaRapida": "Venta rápida",
+  "verDetalleCierre": "Ver detalle ({count})",
+  "@verDetalleCierre": {"placeholders": {"count": {"type": "int"}}},
   "compraRapida": "Compra rápida",
   "montoLabel": "Monto",
   "notaOpcional": "Nota (opcional)",
