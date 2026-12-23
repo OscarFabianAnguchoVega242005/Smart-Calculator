@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../domain/entities/shift.dart';
 import '../../domain/repositories/shift_storage_repository.dart';
 import '../../services/actualizaciones.dart';
+import '../../l10n/app_localizations.dart';
 import '../app_theme.dart';
 import '../formatting.dart';
 import '../widgets/calculator_panel.dart';
@@ -19,13 +20,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/kpi_card.dart';
 import 'settings_screen.dart';
 import '../widgets/shift_summary_card.dart';
-
-const List<String> _tabTitles = <String>[
-  'Turno',
-  'Movimientos',
-  'Calculadora',
-  'Cierres',
-];
 
 /// Color de referencia de cada billete colombiano (solo visual).
 const Map<int, Color> _noteColors = <int, Color>{
@@ -63,6 +57,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _timerActualizaciones;
 
   ShiftStorageRepository get _repo => widget.repository;
+
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
   int get _sales => _shift.sales;
   int get _purchases => _shift.purchases;
@@ -140,17 +136,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         _error = null;
       });
-    } on ShiftStorageException catch (e) {
+    } on ShiftStorageException catch (_) {
       if (mounted) {
-        setState(() => _error = e.message);
+        setState(() => _error = _l10n.errorCarga);
       }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error =
-              'No pudimos cargar el turno. Comprueba el almacenamiento '
-                  'e inténtalo otra vez.',
-        );
+        setState(() => _error = _l10n.errorCarga);
       }
     }
   }
@@ -165,12 +157,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (successMessage != null) {
         _message(successMessage);
       }
-    } on ArgumentError catch (e) {
-      _message('${e.message}');
-    } on ShiftStorageException catch (e) {
-      _message(e.message);
+    } on ArgumentError catch (_) {
+      _message(_l10n.errorGuardarValor);
+    } on ShiftStorageException catch (_) {
+      _message(_l10n.errorCarga);
     } catch (_) {
-      _message('No se pudo guardar ese valor. Revisa el monto.');
+      _message(_l10n.errorGuardarValor);
     }
   }
 
@@ -200,33 +192,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           await _repo.addEntry(kind: kind, amount: amount, note: note);
         },
         successMessage:
-            kind == EntryKind.sale ? 'Venta agregada' : 'Compra agregada',
+            kind == EntryKind.sale ? _l10n.ventaAgregada : _l10n.compraAgregada,
       );
 
   Future<void> _deleteEntry(int id) => _runMutation(
         () => _repo.deleteEntry(id),
-        successMessage: 'Movimiento eliminado',
+        successMessage: _l10n.movimientoEliminado,
       );
 
   Future<void> _deleteClosing(ShiftSnapshot snapshot) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('¿Eliminar este cierre?'),
+        title: Text(_l10n.eliminarCierreTitulo),
         content: Text(
-          'Se eliminará el cierre del '
-          '${DateFormat('dd/MM/yyyy · HH:mm', 'es_CO').format(snapshot.createdAt)} '
-          'del historial. Esta acción no se puede deshacer.',
+          _l10n.eliminarCierreCuerpo(
+            DateFormat(
+              'dd/MM/yyyy · HH:mm',
+              Localizations.localeOf(context).toString(),
+            ).format(snapshot.createdAt),
+          ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(_l10n.cancelar),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: dangerColor),
-            child: const Text('Eliminar'),
+            child: Text(_l10n.eliminar),
           ),
         ],
       ),
@@ -236,18 +231,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     await _runMutation(
       () => _repo.deleteClosing(snapshot.id),
-      successMessage: 'Cierre eliminado.',
+      successMessage: _l10n.cierreEliminado,
     );
   }
 
   Future<void> _clearAllData() => _runMutation(
         () => _repo.clearAllData(),
-        successMessage: 'Datos eliminados.',
+        successMessage: _l10n.datosEliminados,
       );
 
   Future<void> _saveCurrencyConfig(CurrencyConfig config) => _runMutation(
         () => _repo.saveCurrencyConfig(config),
-        successMessage: 'Moneda actualizada.',
+        successMessage: _l10n.monedaActualizada,
       );
 
   /// Botón de actualizaciones del AppBar: delega en el servicio (la misma
@@ -278,7 +273,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
     await _runMutation(
       () => _repo.saveClosing(snapshot),
-      successMessage: 'Cierre guardado.',
+      successMessage: _l10n.cierreGuardado,
     );
   }
 
@@ -286,20 +281,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('¿Iniciar un turno nuevo?'),
-        content: const Text(
-          'El turno actual se reiniciará con el efectivo contado del '
-          'cierre como fondo inicial. El cierre guardado permanece en '
-          'el historial.',
-        ),
+        title: Text(_l10n.iniciarTurnoTitulo),
+        content: Text(_l10n.iniciarTurnoCuerpo),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(_l10n.cancelar),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Iniciar'),
+            child: Text(_l10n.iniciar),
           ),
         ],
       ),
@@ -313,7 +304,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           newOpeningFloat: snapshot.counted,
         );
       },
-      successMessage: 'Turno nuevo iniciado.',
+      successMessage: _l10n.turnoNuevoIniciado,
     );
     if (mounted) {
       setState(() => _tab = 0);
@@ -348,7 +339,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       await _addEntry(
         kind,
         presetAmount,
-        kind == EntryKind.sale ? 'Venta rápida' : 'Compra rápida',
+        kind == EntryKind.sale ? _l10n.ventaRapida : _l10n.compraRapida,
       );
       return;
     }
@@ -362,7 +353,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             kind,
             amount,
             note.isEmpty
-                ? (kind == EntryKind.sale ? 'Venta rápida' : 'Compra rápida')
+                ? (kind == EntryKind.sale
+                    ? _l10n.ventaRapida
+                    : _l10n.compraRapida)
                 : note,
           );
         },
@@ -374,17 +367,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final bool? result = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('¿Eliminar movimiento?'),
-        content: const Text('Esta acción no se puede deshacer.'),
+        title: Text(_l10n.eliminarMovimientoTitulo),
+        content: Text(_l10n.eliminarMovimientoCuerpo),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(_l10n.cancelar),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: dangerColor),
-            child: const Text('Eliminar'),
+            child: Text(_l10n.eliminar),
           ),
         ],
       ),
@@ -396,6 +389,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final List<String> tabTitles = <String>[
+      _l10n.tabTurno,
+      _l10n.tabMovimientos,
+      _l10n.tabCalculadora,
+      _l10n.tabCierres,
+    ];
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 68,
@@ -404,13 +403,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              _tabTitles[_tab],
+              tabTitles[_tab],
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 2),
-            const Text(
-              'Fondo, ventas, compras y conteo COP',
-              style: TextStyle(fontSize: 12, color: mutedColor),
+            Text(
+              _l10n.appSubtitle,
+              style: const TextStyle(fontSize: 12, color: mutedColor),
             ),
           ],
         ),
@@ -425,7 +424,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   minHeight: minTouch,
                 ),
                 onPressed: _onUpdateButtonPressed,
-                tooltip: 'Buscar actualizaciones',
+                tooltip: _l10n.buscarActualizaciones,
                 icon: Badge(
                   isLabelVisible: nueva != null,
                   backgroundColor: dangerColor,
@@ -442,7 +441,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             onPressed: _openSettings,
             icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Ajustes',
+            tooltip: _l10n.tabAjustes,
           ),
         ],
         bottom: const PreferredSize(
@@ -482,26 +481,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           indicatorColor: accentColor.withValues(alpha: 0.18),
           height: 68,
           onDestinationSelected: (int index) => setState(() => _tab = index),
-          destinations: const <NavigationDestination>[
+          destinations: <NavigationDestination>[
             NavigationDestination(
-              icon: Icon(Icons.point_of_sale_outlined),
-              selectedIcon: Icon(Icons.point_of_sale, color: accentColor),
-              label: 'Turno',
+              icon: const Icon(Icons.point_of_sale_outlined),
+              selectedIcon: const Icon(Icons.point_of_sale, color: accentColor),
+              label: _l10n.tabTurno,
             ),
             NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long, color: accentColor),
-              label: 'Movimientos',
+              icon: const Icon(Icons.receipt_long_outlined),
+              selectedIcon: const Icon(Icons.receipt_long, color: accentColor),
+              label: _l10n.tabMovimientos,
             ),
             NavigationDestination(
-              icon: Icon(Icons.calculate_outlined),
-              selectedIcon: Icon(Icons.calculate, color: accentColor),
-              label: 'Calculadora',
+              icon: const Icon(Icons.calculate_outlined),
+              selectedIcon: const Icon(Icons.calculate, color: accentColor),
+              label: _l10n.tabCalculadora,
             ),
             NavigationDestination(
-              icon: Icon(Icons.history),
-              selectedIcon: Icon(Icons.history, color: accentColor),
-              label: 'Cierres',
+              icon: const Icon(Icons.history),
+              selectedIcon: const Icon(Icons.history, color: accentColor),
+              label: _l10n.tabCierres,
             ),
           ],
         ),
@@ -537,7 +536,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               style: const TextStyle(height: 1.4),
             ),
             const SizedBox(height: spaceLg),
-            FilledButton(onPressed: _load, child: const Text('Reintentar')),
+            FilledButton(onPressed: _load, child: Text(_l10n.reintentar)),
           ],
         ),
       ),
@@ -562,12 +561,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             children: <Widget>[
               const Icon(Icons.warning_amber_outlined, color: dangerColor),
               const SizedBox(width: spaceMd),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Los datos locales del turno estaban dañados o ilegibles. '
-                  'Se inició un turno vacío para no bloquearte; los cierres '
-                  'legibles del historial se conservaron.',
-                  style: TextStyle(fontSize: 13, height: 1.35),
+                  _l10n.bannerRecuperado,
+                  style: const TextStyle(fontSize: 13, height: 1.35),
                 ),
               ),
             ],
@@ -577,10 +574,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: Wrap(
               spacing: spaceXs,
               children: <Widget>[
-                TextButton(onPressed: _load, child: const Text('Reintentar')),
+                TextButton(onPressed: _load, child: Text(_l10n.reintentar)),
                 TextButton(
                   onPressed: () => setState(() => _bannerDismissed = true),
-                  child: const Text('Entendido'),
+                  child: Text(_l10n.entendido),
                 ),
               ],
             ),
@@ -607,25 +604,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           const SizedBox(height: spaceMd),
           _sectionHeader(
-            'Fondo inicial',
+            _l10n.fondoInicial,
             trailing: TextButton(
               onPressed: () => _setOpening(0),
-              child: const Text('Reiniciar a 0'),
+              child: Text(_l10n.reiniciarCero),
             ),
           ),
           Card(
             child: ListTile(
-              title: const Text('Apertura'),
-              subtitle: const Padding(
+              title: Text(_l10n.apertura),
+              subtitle: Padding(
                 padding: EdgeInsets.only(top: spaceXs),
                 child: Text(
-                  'Efectivo inicial del turno (opcional, por defecto 0)',
+                  _l10n.aperturaHint,
                   style: TextStyle(color: mutedColor, fontSize: 12),
                 ),
               ),
               trailing: OutlinedButton(
                 onPressed: () => _showAmountDialog(
-                  title: 'Fondo inicial',
+                  title: _l10n.fondoInicial,
                   initialValue: _shift.openingFloat,
                   allowZero: true,
                   onValue: _setOpening,
@@ -634,21 +631,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           ),
-          _sectionHeader('Conteo de billetes'),
-          ..._config.denominations.map(_buildDenominationRow),
-          const SizedBox(height: spaceXs),
+          _sectionHeader(_l10n.monedasSencillo),
           Card(
             child: _moneyRow(
-              'Monedas / sencillo',
+              _l10n.montoSuelto,
               _shift.coins,
               () => _showAmountDialog(
-                title: 'Monedas y sencillo',
+                title: _l10n.montoSuelto,
                 initialValue: _shift.coins,
                 allowZero: true,
                 onValue: _setCoins,
               ),
+              subtitle: _l10n.conteoExcluyenteHint,
             ),
           ),
+          _sectionHeader(_l10n.conteoBilletes),
+          ..._config.denominations.map(_buildDenominationRow),
           const SizedBox(height: spaceXl),
           FilledButton.icon(
             style: FilledButton.styleFrom(
@@ -656,7 +654,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             onPressed: _saveClosing,
             icon: const Icon(Icons.save_outlined),
-            label: const Text('Guardar cierre de turno'),
+            label: Text(_l10n.guardarCierre),
           ),
           const SizedBox(height: spaceXl),
         ],
@@ -731,7 +729,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               (count - 1).clamp(0, maxNoteCount),
             ),
             icon: const Icon(Icons.remove_circle_outline),
-            tooltip: 'Restar billete',
+            tooltip: _l10n.restarBillete,
           ),
           SizedBox(
             width: 60,
@@ -756,7 +754,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onFieldSubmitted: (String value) {
                 final int parsed = int.tryParse(value) ?? 0;
                 if (parsed < 0 || parsed > maxNoteCount) {
-                  _message('Máximo 100.000 billetes por denominación.');
+                  _message(_l10n.maxBilletes);
                   return;
                 }
                 _setNoteCount(denomination, parsed);
@@ -771,7 +769,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               (count + 1).clamp(0, maxNoteCount),
             ),
             icon: const Icon(Icons.add_circle_outline),
-            tooltip: 'Sumar billete',
+            tooltip: _l10n.sumarBillete,
           ),
           Expanded(
             child: FittedBox(
@@ -795,9 +793,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _moneyRow(String label, int value, VoidCallback onTap) {
+  Widget _moneyRow(
+    String label,
+    int value,
+    VoidCallback onTap, {
+    String? subtitle,
+  }) {
     return ListTile(
       title: Text(label),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              style: const TextStyle(color: mutedColor, fontSize: 12),
+            ),
       trailing: OutlinedButton(
         onPressed: onTap,
         child: Text(formatMoney(value, _config)),
@@ -827,7 +836,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                   onPressed: () => _showNewEntryDialog(EntryKind.sale),
                   icon: const Icon(Icons.add),
-                  label: const Text('Venta'),
+                  label: Text(_l10n.venta),
                 ),
               ),
               const SizedBox(width: spaceMd),
@@ -840,7 +849,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                   onPressed: () => _showNewEntryDialog(EntryKind.purchase),
                   icon: const Icon(Icons.remove),
-                  label: const Text('Compra'),
+                  label: Text(_l10n.compra),
                 ),
               ),
             ],
@@ -875,7 +884,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             children: <Widget>[
               Expanded(
                 child: KpiCard(
-                  title: 'Ventas',
+                  title: _l10n.ventas,
                   valueText: formatMoney(_sales, _config),
                   color: accentColor,
                 ),
@@ -883,7 +892,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               const SizedBox(width: spaceSm),
               Expanded(
                 child: KpiCard(
-                  title: 'Compras',
+                  title: _l10n.compras,
                   valueText: formatMoney(_purchases, _config),
                   color: purchaseColor,
                 ),
@@ -893,10 +902,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         Expanded(
           child: entries.isEmpty
-              ? const EmptyState(
-                  message: 'Aún no hay movimientos. Agrega la primera venta '
-                      'o compra.',
-                )
+              ? EmptyState(message: _l10n.sinMovimientos)
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: spaceLg),
                   itemCount: entries.length,
@@ -951,7 +957,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                DateFormat('dd/MM/yyyy · HH:mm', 'es_CO')
+                DateFormat('dd/MM/yyyy · HH:mm',
+                        Localizations.localeOf(context).toString())
                     .format(entry.createdAt),
                 style: const TextStyle(color: mutedColor, fontSize: 12),
               ),
@@ -980,7 +987,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       onTransfer: (EntryKind kind, int amount) => _addEntry(
         kind,
         amount,
-        kind == EntryKind.sale ? 'Calculadora · venta' : 'Calculadora · compra',
+        kind == EntryKind.sale
+            ? _l10n.calculadoraVenta
+            : _l10n.calculadoraCompra,
       ),
       onOpening: _setOpening,
     );
@@ -990,8 +999,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildHistoryTab() {
     if (_history.isEmpty) {
-      return const EmptyState(
-        message: 'Aquí aparecerán tus cierres guardados.',
+      return EmptyState(
+        message: _l10n.sinCierres,
         icon: Icons.history,
       );
     }
@@ -1014,10 +1023,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       child: Text(
         exact
-            ? 'Exacto'
+            ? _l10n.exacto
             : variance > 0
-                ? 'Sobra'
-                : 'Falta',
+                ? _l10n.sobra
+                : _l10n.falta,
         style: TextStyle(
           color: color,
           fontSize: 12,
@@ -1028,7 +1037,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildClosingCard(ShiftSnapshot snapshot) {
-    final String summary = formatClosingSummary(snapshot);
+    final String summary = formatClosingSummary(snapshot, _l10n);
     final bool exact = snapshot.variance == 0;
     final Color varianceColor = exact ? accentColor : dangerColor;
 
@@ -1064,7 +1073,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    DateFormat('EEEE d MMM · HH:mm', 'es_CO')
+                    DateFormat('EEEE d MMM · HH:mm',
+                            Localizations.localeOf(context).toString())
                         .format(snapshot.createdAt),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
@@ -1080,19 +1090,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   onPressed: () => _deleteClosing(snapshot),
                   icon: const Icon(Icons.delete_outline),
                   color: dangerColor,
-                  tooltip: 'Eliminar cierre',
+                  tooltip: _l10n.eliminarCierreTooltip,
                 ),
               ],
             ),
             const SizedBox(height: spaceSm),
             const Divider(),
             const SizedBox(height: spaceSm),
-            row('Esperado', formatMoney(snapshot.expected, snapshot.currency)),
-            row('Contado', formatMoney(snapshot.counted, snapshot.currency)),
+            row(_l10n.esperado,
+                formatMoney(snapshot.expected, snapshot.currency)),
+            row(_l10n.contado,
+                formatMoney(snapshot.counted, snapshot.currency)),
             row(
-              'Diferencia',
+              _l10n.diferencia,
               exact
-                  ? 'Exacto'
+                  ? _l10n.exacto
                   : formatMoney(snapshot.variance, snapshot.currency),
               color: varianceColor,
               bold: true,
@@ -1105,16 +1117,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 OutlinedButton.icon(
                   onPressed: () => _shareSummary(summary),
                   icon: const Icon(Icons.share),
-                  label: const Text('Compartir'),
+                  label: Text(_l10n.compartir),
                 ),
                 TextButton.icon(
                   onPressed: () => _copySummary(summary),
                   icon: const Icon(Icons.copy_outlined),
-                  label: const Text('Copiar'),
+                  label: Text(_l10n.copiar),
                 ),
                 TextButton(
                   onPressed: () => _startFresh(snapshot),
-                  child: const Text('Nuevo turno'),
+                  child: Text(_l10n.nuevoTurno),
                 ),
               ],
             ),
@@ -1125,12 +1137,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _shareSummary(String summary) async {
-    await Share.share(summary, subject: 'Cierre de turno · Smart Calculator');
+    await Share.share(summary, subject: _l10n.shareSubject);
   }
 
   Future<void> _copySummary(String summary) async {
     await Clipboard.setData(ClipboardData(text: summary));
-    _message('Cierre copiado. Pégalo en WhatsApp.');
+    _message(_l10n.cierreCopiado);
   }
 }
 
@@ -1160,6 +1172,8 @@ class _AmountDialog extends StatefulWidget {
 }
 
 class _AmountDialogState extends State<_AmountDialog> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _controller;
 
@@ -1200,15 +1214,17 @@ class _AmountDialogState extends State<_AmountDialog> {
           inputFormatters: <TextInputFormatter>[
             ThousandsSeparatorFormatter.forConfig(widget.currency),
           ],
-          decoration: const InputDecoration(
-            labelText: 'Monto en pesos',
-            prefixText: r'$ ',
+          decoration: InputDecoration(
+            labelText: _l10n.montoLabel,
+            prefixText: '${widget.currency.symbol} ',
           ),
           validator: (String? value) {
             final int? parsed = parseAmount(value ?? '', widget.currency);
             if (parsed == null || parsed < widget.min || parsed > maxAmount) {
-              return 'Ingresa un monto válido '
-                  '(${widget.min} a 1.000 millones).';
+              return _l10n.montoInvalidoRango(
+                formatMoney(widget.min, widget.currency),
+                formatMoney(maxAmount, widget.currency),
+              );
             }
             return null;
           },
@@ -1218,9 +1234,9 @@ class _AmountDialogState extends State<_AmountDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: Text(_l10n.cancelar),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Guardar')),
+        FilledButton(onPressed: _submit, child: Text(_l10n.guardar)),
       ],
     );
   }
@@ -1244,6 +1260,8 @@ class _NewEntryDialog extends StatefulWidget {
 }
 
 class _NewEntryDialogState extends State<_NewEntryDialog> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _amountController;
   late final TextEditingController _noteController;
@@ -1253,7 +1271,9 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
     super.initState();
     _amountController = TextEditingController();
     _noteController = TextEditingController(
-      text: widget.kind == EntryKind.sale ? 'Venta rápida' : 'Compra rápida',
+      text: widget.kind == EntryKind.sale
+          ? _l10n.ventaRapida
+          : _l10n.compraRapida,
     );
   }
 
@@ -1278,7 +1298,9 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(
-        widget.kind == EntryKind.sale ? 'Agregar venta' : 'Agregar compra',
+        widget.kind == EntryKind.sale
+            ? _l10n.agregarVenta
+            : _l10n.agregarCompra,
       ),
       content: Form(
         key: _formKey,
@@ -1294,14 +1316,15 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
               inputFormatters: <TextInputFormatter>[
                 ThousandsSeparatorFormatter.forConfig(widget.currency),
               ],
-              decoration: const InputDecoration(
-                labelText: 'Monto en pesos',
-                prefixText: r'$ ',
+              decoration: InputDecoration(
+                labelText: _l10n.montoLabel,
+                prefixText: '${widget.currency.symbol} ',
               ),
               validator: (String? value) {
                 final int? parsed = parseAmount(value ?? '', widget.currency);
                 if (parsed == null || parsed < 1 || parsed > maxAmount) {
-                  return 'Monto requerido (1 a 1.000 millones).';
+                  return _l10n.montoRequerido(formatMoney(1, widget.currency),
+                      formatMoney(maxAmount, widget.currency));
                 }
                 return null;
               },
@@ -1311,7 +1334,7 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
               controller: _noteController,
               maxLength: 60,
               textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(labelText: 'Nota (opcional)'),
+              decoration: InputDecoration(labelText: _l10n.notaOpcional),
             ),
           ],
         ),
@@ -1319,9 +1342,9 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: Text(_l10n.cancelar),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Agregar')),
+        FilledButton(onPressed: _submit, child: Text(_l10n.agregar)),
       ],
     );
   }

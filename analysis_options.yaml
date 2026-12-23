@@ -5,3 +5,4 @@ analyzer:
     - build/**
     - web/**
     - android/**
+    - lib/l10n/app_localizations*.dart

@@ -44,6 +44,12 @@ La app consulta las **releases públicas del repo central `mis-aplicaciones-apk`
 4. En el repo **mis-aplicaciones-apk** → *Releases → Draft a new release*: etiqueta `smart-calculator-vX.Y.Z` (sobre `main`), título `Smart Calculator X.Y.Z`, adjunta `SmartCalculator.apk` y notas de la versión; publica. GitHub calcula solo el `digest` SHA-256 del asset.
 5. El repo central debe seguir **público** (la consulta es anónima). Ahí conviven, cada uno con su prefijo de etiqueta, Gestor Dinero, Lector QR Pro y Rápido Cobro.
 
+## Moneda e idioma
+
+La moneda es configurable en **Ajustes → Moneda**: presets COP (0 decimales), MXN/USD/CAD (2 decimales) o lista propia de denominaciones (agregar/quitar con la ✕ de cada chip). Los montos se guardan como **enteros en unidades menores** (centavos; en COP son los pesos de siempre, así que los datos existentes migran sin conversión). Cambiar de moneda reinicia el turno abierto; los cierres guardados conservan la moneda con la que se cerraron. *Efectivo suelto* y *Conteo de billetes* son excluyentes: escribir un monto suelto borra el conteo, y contar billetes pone el suelto en cero.
+
+La interfaz está en **español e inglés** (archivos `.arb` en `lib/l10n/`, idioma según el sistema operativo; el resumen de WhatsApp sale en el idioma de la UI y con el formato de la moneda del cierre).
+
 ## Privacidad y seguridad
 
 - Sin telemetría, analytics, login ni sincronización de datos en nube. Único permiso de red: `INTERNET`, usado **solo** para consultar las releases públicas de GitHub y descargar el APK de actualización (siempre por HTTPS, `usesCleartextTraffic="false"`); `REQUEST_INSTALL_PACKAGES` sirve únicamente para abrir el instalador de esa actualización ya verificada. Sin red, la app funciona igual. Los datos del turno y cierres se guardan como JSON versionado en las preferencias compartidas del dispositivo, sin base de datos ni cifrado a nivel de aplicación.

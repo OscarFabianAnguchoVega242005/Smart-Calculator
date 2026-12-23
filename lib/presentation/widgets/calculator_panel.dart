@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/shift.dart';
+import '../../l10n/app_localizations.dart';
 import '../app_theme.dart';
 import '../formatting.dart';
 
@@ -35,6 +36,8 @@ class CalculatorPanel extends StatefulWidget {
 }
 
 class _CalculatorPanelState extends State<CalculatorPanel> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   static const List<String> _operators = <String>['+', '−', '×', '÷'];
   static const double _keyHeight = 60;
   static const double _keyGap = spaceSm;
@@ -105,13 +108,13 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
       out *= second;
     } else if (op == '÷') {
       if (second == 0) {
-        _expression = 'No se puede dividir por cero';
+        _expression = _l10n.divCero;
         return;
       }
       out = first ~/ second;
     }
     if (out.abs() > maxAmount) {
-      _expression = 'Resultado fuera de rango';
+      _expression = _l10n.resultadoFueraRango;
       return;
     }
     _display = '$out';
@@ -146,8 +149,8 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
                   onPressed: _canTransfer
                       ? () => widget.onTransfer(EntryKind.sale, result!)
                       : null,
-                  child: const Text(
-                    'Agregar como venta',
+                  child: Text(
+                    _l10n.agregarComoVenta,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -165,8 +168,8 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
                   onPressed: _canTransfer
                       ? () => widget.onTransfer(EntryKind.purchase, result!)
                       : null,
-                  child: const Text(
-                    'Agregar como compra',
+                  child: Text(
+                    _l10n.agregarComoCompra,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -179,7 +182,7 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
             child: TextButton(
               onPressed:
                   _canSetOpening ? () => widget.onOpening(result!) : null,
-              child: const Text('Usar como fondo inicial'),
+              child: Text(_l10n.usarComoFondo),
             ),
           ),
         ],
@@ -217,7 +220,7 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
               Expanded(
                 child: Text(
                   _expression.isEmpty
-                      ? 'Toca los números para calcular'
+                      ? _l10n.tocaNumeros
                       : groupMinorInText(_expression, widget.currencyConfig),
                   textAlign: TextAlign.right,
                   maxLines: 1,

@@ -186,9 +186,22 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
   }
 
   @override
+  // Efectivo suelto y conteo de billetes son métodos excluyentes: usar uno
+  // borra el otro para que el contado nunca sume dos veces ni confunda.
   Future<void> setCoins(int amount) async {
     _requireMoney(amount, 'Monedas');
     final CurrentShift current = await _readCurrentOrEmpty();
+    if (amount > 0) {
+      await _writeCurrent(
+        current.copyWith(
+          coins: amount,
+          noteCounts: <int, int>{
+            for (final int d in current.currency.denominations) d: 0,
+          },
+        ),
+      );
+      return;
+    }
     await _writeCurrent(current.copyWith(coins: amount));
   }
 
@@ -203,7 +216,13 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
     }
     final Map<int, int> counts = Map<int, int>.from(current.noteCounts);
     counts[denomination] = count;
-    await _writeCurrent(current.copyWith(noteCounts: counts));
+    await _writeCurrent(
+      current.copyWith(
+        noteCounts: counts,
+        // Contar billetes (>0) pone el efectivo suelto en cero.
+        coins: count > 0 ? 0 : current.coins,
+      ),
+    );
   }
 
   @override

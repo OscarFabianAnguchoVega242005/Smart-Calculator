@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/shift.dart';
+import '../../l10n/app_localizations.dart';
 import '../app_theme.dart';
 import '../formatting.dart';
 
@@ -26,13 +27,14 @@ class ShiftSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool exact = variance == 0;
     final Color varianceColor = exact ? accentColor : dangerColor;
     final String varianceTitle = exact
-        ? 'Diferencia · Exacto'
+        ? l10n.diferenciaExacto
         : variance > 0
-            ? 'Diferencia · Sobra'
-            : 'Diferencia · Falta';
+            ? l10n.diferenciaSobra
+            : l10n.diferenciaFalta;
     final IconData varianceIcon = exact
         ? Icons.check_circle_outline
         : variance > 0
@@ -43,8 +45,8 @@ class ShiftSummaryCard extends StatelessWidget {
         : (counted > 0 ? 1.0 : 0.0);
 
     return Semantics(
-      label: 'Esperado ${formatMoney(expected, currency)}. '
-          'Contado ${formatMoney(counted, currency)}. '
+      label: '${l10n.esperado} ${formatMoney(expected, currency)}. '
+          '${l10n.contado} ${formatMoney(counted, currency)}. '
           '$varianceTitle ${formatMoney(variance.abs(), currency)}.',
       excludeSemantics: true,
       child: Container(
@@ -62,12 +64,13 @@ class ShiftSummaryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Row(
+            Row(
               children: <Widget>[
-                Icon(Icons.payments_outlined, size: 18, color: mutedColor),
+                const Icon(Icons.payments_outlined,
+                    size: 18, color: mutedColor),
                 SizedBox(width: spaceSm),
                 Text(
-                  'Esperado',
+                  l10n.esperado,
                   style: TextStyle(color: mutedColor, fontSize: 13),
                 ),
               ],
@@ -101,7 +104,7 @@ class ShiftSummaryCard extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: _Stat(
-                    label: 'Contado',
+                    label: l10n.contado,
                     value: formatMoney(counted, currency),
                     color: accentColor,
                   ),

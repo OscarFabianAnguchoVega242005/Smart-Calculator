@@ -1,0 +1,302 @@
+{
+  "@@locale": "es",
+  "tabTurno": "Turno",
+  "tabMovimientos": "Movimientos",
+  "tabCalculadora": "Calculadora",
+  "tabCierres": "Cierres",
+  "tabAjustes": "Ajustes",
+  "appSubtitle": "Fondo, ventas, compras y conteo de efectivo",
+  "esperado": "Esperado",
+  "contado": "Contado",
+  "diferencia": "Diferencia",
+  "diferenciaExacto": "Diferencia · Exacto",
+  "diferenciaSobra": "Diferencia · Sobra",
+  "diferenciaFalta": "Diferencia · Falta",
+  "exacto": "Exacto",
+  "sobra": "Sobra",
+  "falta": "Falta",
+  "ventas": "Ventas",
+  "compras": "Compras",
+  "fondoInicial": "Fondo inicial",
+  "reiniciarCero": "Reiniciar a 0",
+  "apertura": "Apertura",
+  "aperturaHint": "Efectivo inicial del turno (opcional, por defecto 0)",
+  "conteoBilletes": "Conteo de billetes",
+  "monedasSencillo": "Efectivo suelto",
+  "guardarCierre": "Guardar cierre de turno",
+  "agregarVenta": "Agregar venta",
+  "agregarCompra": "Agregar compra",
+  "venta": "Venta",
+  "compra": "Compra",
+  "ventaRapida": "Venta rápida",
+  "compraRapida": "Compra rápida",
+  "montoLabel": "Monto",
+  "notaOpcional": "Nota (opcional)",
+  "guardar": "Guardar",
+  "cancelar": "Cancelar",
+  "agregar": "Agregar",
+  "eliminar": "Eliminar",
+  "reintentar": "Reintentar",
+  "montoInvalidoRango": "Ingresa un monto válido ({min} a {max}).",
+  "@montoInvalidoRango": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "montoRequerido": "Monto requerido (desde {min} hasta {max}).",
+  "@montoRequerido": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "valorInvalido": "Ingresa un valor válido.",
+  "denominacionDuplicada": "Esa denominación ya está en la lista.",
+  "maxBilletes": "Máximo 100.000 billetes por denominación.",
+  "ventaAgregada": "Venta agregada",
+  "compraAgregada": "Compra agregada",
+  "movimientoEliminado": "Movimiento eliminado",
+  "cierreGuardado": "Cierre guardado.",
+  "cierreEliminado": "Cierre eliminado.",
+  "datosEliminados": "Datos eliminados.",
+  "monedaActualizada": "Moneda actualizada.",
+  "turnoNuevoIniciado": "Turno nuevo iniciado.",
+  "cierreCopiado": "Cierre copiado. Pégalo en WhatsApp.",
+  "errorGuardarValor": "No se pudo guardar ese valor. Revisa el monto.",
+  "eliminarMovimientoTitulo": "¿Eliminar movimiento?",
+  "eliminarMovimientoCuerpo": "Esta acción no se puede deshacer.",
+  "eliminarCierreTitulo": "¿Eliminar este cierre?",
+  "eliminarCierreCuerpo": "Se eliminará el cierre del {fecha} del historial. Esta acción no se puede deshacer.",
+  "@eliminarCierreCuerpo": {
+    "placeholders": {
+      "fecha": {
+        "type": "String"
+      }
+    }
+  },
+  "iniciarTurnoTitulo": "¿Iniciar un turno nuevo?",
+  "iniciarTurnoCuerpo": "El turno actual se reiniciará con el efectivo contado del cierre como fondo inicial. El cierre guardado permanece en el historial.",
+  "iniciar": "Iniciar",
+  "nuevoTurno": "Nuevo turno",
+  "compartir": "Compartir",
+  "copiar": "Copiar",
+  "errorCarga": "No pudimos cargar el turno. Comprueba el almacenamiento e inténtalo otra vez.",
+  "bannerRecuperado": "Los datos locales del turno estaban dañados o ilegibles. Se inició un turno vacío para no bloquearte; los cierres legibles del historial se conservaron.",
+  "entendido": "Entendido",
+  "sinMovimientos": "Aún no hay movimientos. Agrega la primera venta o compra.",
+  "sinCierres": "Aquí aparecerán tus cierres guardados.",
+  "tocaNumeros": "Toca los números para calcular",
+  "agregarComoVenta": "Agregar como venta",
+  "agregarComoCompra": "Agregar como compra",
+  "usarComoFondo": "Usar como fondo inicial",
+  "divCero": "No se puede dividir por cero",
+  "resultadoFueraRango": "Resultado fuera de rango",
+  "datosDispositivo": "DATOS EN ESTE DISPOSITIVO",
+  "movimientosTurnoActual": "Movimientos del turno actual",
+  "cierresGuardados": "Cierres guardados",
+  "monedaSeccion": "MONEDA",
+  "moneda": "Moneda",
+  "cambiar": "Cambiar",
+  "billetesYMonedas": "Billetes y monedas que cuentas",
+  "agregarDenominacion": "Agregar denominación",
+  "quitarDenominacion": "Quitar denominación",
+  "valorDenominacion": "Valor del billete o moneda",
+  "seleccionarMoneda": "Seleccionar moneda",
+  "decimalesCuenta": "{count} decimales",
+  "@decimalesCuenta": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cambiarMonedaTitulo": "¿Cambiar de moneda?",
+  "cambiarMonedaCuerpo": "El turno actual se reinicia en la nueva moneda: se borran el fondo inicial, los movimientos y el conteo. Los cierres guardados se conservan en su moneda original.",
+  "cambiarMonedaBoton": "Cambiar moneda",
+  "actualizacionesSeccion": "ACTUALIZACIONES",
+  "versionActual": "Versión actual",
+  "buscarActualizaciones": "Buscar actualizaciones",
+  "hayVersionNueva": "Hay una versión nueva disponible: {version}",
+  "@hayVersionNueva": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "estasAlDia": "Estás al día. Versión {version}",
+  "@estasAlDia": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "noComprobar": "No se pudo comprobar. Revisa tu conexión a internet.",
+  "eliminarDatosSeccion": "ELIMINAR DATOS",
+  "eliminarTodosTitulo": "Eliminar todos los datos",
+  "eliminarTodosCuerpo": "Borra el turno abierto y todos los cierres guardados de este dispositivo. Sin cuenta ni copia en la nube: no se puede deshacer.",
+  "eliminarTodo": "Eliminar todo",
+  "eliminarTodosConfirmTitulo": "¿Eliminar todos los datos?",
+  "eliminarTodosConfirmCuerpo": "Se borrarán el fondo inicial, los {entries} movimientos del turno, el conteo de billetes y monedas, y los {closings} cierres guardados. Esta acción no se puede deshacer.",
+  "@eliminarTodosConfirmCuerpo": {
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "closings": {
+        "type": "int"
+      }
+    }
+  },
+  "versionDisponibleTitulo": "{name} {version} disponible",
+  "@versionDisponibleTitulo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "tienesVersion": "Tienes la versión {actual}.",
+  "@tienesVersion": {
+    "placeholders": {
+      "actual": {
+        "type": "String"
+      }
+    }
+  },
+  "instalaAquiTexto": "Se descargará aquí mismo y luego solo tienes que tocar \"Instalar\". Tus datos se conservan.",
+  "abrePaginaTexto": "Se abrirá la página de descarga: baja el APK e instálalo encima de la app actual. Tus datos se conservan.",
+  "masTarde": "Más tarde",
+  "descargar": "Descargar",
+  "permisoTitulo": "Un permiso, solo esta vez",
+  "permisoCuerpo": "Android te pedirá permitir que Smart Calculator instale actualizaciones. Activa \"Permitir desde esta fuente\" y vuelve con el botón atrás.",
+  "continuar": "Continuar",
+  "sinPermisoAviso": "Sin ese permiso no se puede instalar. Vuelve a tocar Descargar cuando quieras.",
+  "noPudoInstalarTitulo": "No se pudo instalar desde aquí",
+  "noPudoInstalarCuerpo": "Puedes descargarla desde la página de Smart Calculator.",
+  "abrirPagina": "Abrir página",
+  "cerrar": "Cerrar",
+  "noAbrirPagina": "No se pudo abrir {url}",
+  "@noAbrirPagina": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "descargandoTitulo": "Descargando {name} {version}",
+  "@descargandoTitulo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "noPudoDescargar": "No se pudo descargar",
+  "descargaCortada": "Se cortó la descarga. Revisa tu conexión a internet.",
+  "archivoInvalido": "El archivo descargado no es válido.",
+  "verificandoArchivo": "Verificando el archivo…",
+  "progresoDescarga": "{got} de {total} MB",
+  "@progresoDescarga": {
+    "placeholders": {
+      "got": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "progresoSoloRecibido": "{got} MB",
+  "@progresoSoloRecibido": {
+    "placeholders": {
+      "got": {
+        "type": "String"
+      }
+    }
+  },
+  "firmaDistintaCuerpo": "Esta versión debe instalarse de nuevo desde cero. Antes de desinstalar, comparte tus cierres (Cierres → Compartir). Al desinstalar se borran los datos del turno.",
+  "resumenTitulo": "*CIERRE DE TURNO · Smart Calculator*",
+  "resumenFondo": "Fondo inicial: {amount}",
+  "@resumenFondo": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenVentas": "Ventas: {amount}",
+  "@resumenVentas": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenCompras": "Compras: {amount}",
+  "@resumenCompras": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenEsperado": "Efectivo esperado: {amount}",
+  "@resumenEsperado": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenContado": "Efectivo contado: {amount}",
+  "@resumenContado": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenDiferencia": "Diferencia: {value}",
+  "@resumenDiferencia": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenBilletes": "Billetes:",
+  "resumenSinBilletes": "• Sin billetes contados",
+  "resumenMonedas": "Monedas/sencillo: {amount}",
+  "@resumenMonedas": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "restarBillete": "Restar billete",
+  "sumarBillete": "Sumar billete",
+  "eliminarCierreTooltip": "Eliminar cierre",
+  "calculadoraVenta": "Calculadora · venta",
+  "calculadoraCompra": "Calculadora · compra",
+  "shareSubject": "Cierre de turno · Smart Calculator",
+  "montoSuelto": "Monto suelto",
+  "conteoExcluyenteHint": "Si escribes un monto aquí, el conteo de billetes se borra (y al revés: contar billetes pone este monto en cero)."
+}

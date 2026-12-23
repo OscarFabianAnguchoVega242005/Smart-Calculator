@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+
+import '../l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -190,6 +192,7 @@ class Actualizaciones {
   /// Revisión manual (botón del AppBar o Ajustes): si hay versión pendiente
   /// abre su diálogo; si no, consulta GitHub una vez y avisa el resultado.
   static Future<void> revisionManual(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final VersionPublicada? estado = pendiente.value;
     if (estado != null) {
       await mostrarDialogo(context, estado);
@@ -198,7 +201,7 @@ class Actualizaciones {
     final VersionPublicada? ultima = await ultimaPublicada();
     if (!context.mounted) return;
     if (ultima == null) {
-      _avisar(context, 'No se pudo comprobar. Revisa tu conexión a internet.');
+      _avisar(context, l10n.noComprobar);
       return;
     }
     final String actual = await versionActual();
@@ -207,11 +210,12 @@ class Actualizaciones {
       pendiente.value = ultima;
       await mostrarDialogo(context, ultima);
     } else {
-      _avisar(context, 'Estás al día. Versión $actual');
+      _avisar(context, l10n.estasAlDia(actual));
     }
   }
 
   static Future<void> abrirDescarga(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ok = await launchUrl(
       Uri.parse(urlDescarga),
       mode: LaunchMode.externalApplication,
@@ -219,7 +223,7 @@ class Actualizaciones {
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('No se pudo abrir $urlDescarga')));
+      ).showSnackBar(SnackBar(content: Text(l10n.noAbrirPagina(urlDescarga))));
     }
   }
 
@@ -230,16 +234,17 @@ class Actualizaciones {
   ) async {
     final actual = await versionActual();
     if (!context.mounted) return;
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.system_update_rounded),
-        title: Text('$prefijoTitulo ${nueva.version} disponible'),
+        title: Text(l10n.versionDisponibleTitulo(prefijoTitulo, nueva.version)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tienes la versión $actual.'),
+            Text(l10n.tienesVersion(actual)),
             if (nueva.notas.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(nueva.notas),
@@ -247,18 +252,15 @@ class Actualizaciones {
             const SizedBox(height: 12),
             Text(
               _instalaEnLaApp(nueva)
-                  ? 'Se descargará aquí mismo y luego solo tienes que tocar '
-                      '"Instalar". Tus datos se conservan.'
-                  : 'Se abrirá la página de descarga: baja el APK e '
-                      'instálalo encima de la app actual. Tus datos se '
-                      'conservan.',
+                  ? l10n.instalaAquiTexto
+                  : l10n.abrePaginaTexto,
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Más tarde'),
+            child: Text(l10n.masTarde),
           ),
           FilledButton.icon(
             onPressed: () {
@@ -266,7 +268,7 @@ class Actualizaciones {
               actualizar(context, nueva);
             },
             icon: const Icon(Icons.download_rounded),
-            label: const Text('Descargar'),
+            label: Text(l10n.descargar),
           ),
         ],
       ),
@@ -283,12 +285,13 @@ class Actualizaciones {
     BuildContext context,
     VersionPublicada nueva,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!_instalaEnLaApp(nueva)) return abrirDescarga(context);
 
     final ruta = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _DialogoDescarga(nueva),
+      builder: (_) => _DialogoDescarga(nueva, l10n),
     );
     if (ruta == null || !context.mounted) return;
 
@@ -300,20 +303,16 @@ class Actualizaciones {
           context: context,
           builder: (ctx) => AlertDialog(
             icon: const Icon(Icons.security_update_good_rounded),
-            title: const Text('Un permiso, solo esta vez'),
-            content: const Text(
-              'Android te pedirá permitir que Smart Calculator instale '
-              'actualizaciones. Activa "Permitir desde esta fuente" y '
-              'vuelve con el botón atrás.',
-            ),
+            title: Text(l10n.permisoTitulo),
+            content: Text(l10n.permisoCuerpo),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancelar'),
+                child: Text(l10n.cancelar),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Continuar'),
+                child: Text(l10n.continuar),
               ),
             ],
           ),
@@ -322,11 +321,7 @@ class Actualizaciones {
         final ok = await _instalador.invokeMethod<bool>('pedirPermiso');
         if (ok != true) {
           if (context.mounted) {
-            _avisar(
-              context,
-              'Sin ese permiso no se puede instalar. Vuelve a tocar '
-              'Descargar cuando quieras.',
-            );
+            _avisar(context, l10n.sinPermisoAviso);
           }
           return;
         }
@@ -342,22 +337,21 @@ class Actualizaciones {
   }
 
   static Future<void> _ofrecerPagina(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final abrir = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.error_outline_rounded),
-        title: const Text('No se pudo instalar desde aquí'),
-        content: const Text(
-          'Puedes descargarla desde la página de Smart Calculator.',
-        ),
+        title: Text(l10n.noPudoInstalarTitulo),
+        content: Text(l10n.noPudoInstalarCuerpo),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cerrar'),
+            child: Text(l10n.cerrar),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Abrir página'),
+            child: Text(l10n.abrirPagina),
           ),
         ],
       ),
@@ -395,7 +389,8 @@ class Actualizaciones {
 /// o null si el usuario canceló o falló (tras ofrecer la página).
 class _DialogoDescarga extends StatefulWidget {
   final VersionPublicada version;
-  const _DialogoDescarga(this.version);
+  final AppLocalizations l10n;
+  const _DialogoDescarga(this.version, this.l10n);
 
   @override
   State<_DialogoDescarga> createState() => _DialogoDescargaState();
@@ -483,21 +478,19 @@ class _DialogoDescargaState extends State<_DialogoDescarga> {
       if (CancelToken.isCancel(e) || !mounted) return;
       setState(() {
         _verificando = false;
-        _error = 'Se cortó la descarga. Revisa tu conexión a internet.';
+        _error = widget.l10n.descargaCortada;
       });
     } on _FirmaDistinta {
       if (!mounted) return;
       setState(() {
         _verificando = false;
-        _error = 'Esta versión debe instalarse de nuevo desde cero. Antes de '
-            'desinstalar, comparte tus cierres (Cierres → Compartir). Al '
-            'desinstalar se borran los datos del turno.';
+        _error = widget.l10n.firmaDistintaCuerpo;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _verificando = false;
-        _error = 'El archivo descargado no es válido.';
+        _error = widget.l10n.archivoInvalido;
       });
     }
   }
@@ -515,8 +508,11 @@ class _DialogoDescargaState extends State<_DialogoDescarga> {
         ),
         title: Text(
           _error != null
-              ? 'No se pudo descargar'
-              : 'Descargando ${Actualizaciones.prefijoTitulo} ${widget.version.version}',
+              ? widget.l10n.noPudoDescargar
+              : widget.l10n.descargandoTitulo(
+                  Actualizaciones.prefijoTitulo,
+                  widget.version.version,
+                ),
         ),
         content: _error != null
             ? Text(_error!)
@@ -530,10 +526,13 @@ class _DialogoDescargaState extends State<_DialogoDescarga> {
                   const SizedBox(height: 12),
                   Text(
                     _verificando
-                        ? 'Verificando el archivo…'
+                        ? widget.l10n.verificandoArchivo
                         : total != null
-                            ? '${_mb(_recibido)} de ${_mb(total)} MB'
-                            : '${_mb(_recibido)} MB',
+                            ? widget.l10n.progresoDescarga(
+                                _mb(_recibido),
+                                _mb(total),
+                              )
+                            : widget.l10n.progresoSoloRecibido(_mb(_recibido)),
                   ),
                 ],
               ),
@@ -544,11 +543,11 @@ class _DialogoDescargaState extends State<_DialogoDescarga> {
                     Navigator.pop(context);
                     Actualizaciones.abrirDescarga(context);
                   },
-                  child: const Text('Abrir página'),
+                  child: Text(widget.l10n.abrirPagina),
                 ),
                 FilledButton(
                   onPressed: _descargar,
-                  child: const Text('Reintentar'),
+                  child: Text(widget.l10n.reintentar),
                 ),
               ]
             : [
@@ -559,7 +558,7 @@ class _DialogoDescargaState extends State<_DialogoDescarga> {
                           _cancelar.cancel();
                           Navigator.pop(context);
                         },
-                  child: const Text('Cancelar'),
+                  child: Text(widget.l10n.cancelar),
                 ),
               ],
       ),

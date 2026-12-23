@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../domain/entities/shift.dart';
 import '../../services/actualizaciones.dart';
+import '../../l10n/app_localizations.dart';
 import '../app_theme.dart';
 import '../formatting.dart';
 
@@ -47,6 +48,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
+
   late CurrencyConfig _config;
 
   @override
@@ -62,10 +65,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _pickCurrency() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final CurrencyConfig? chosen = await showDialog<CurrencyConfig>(
       context: context,
       builder: (BuildContext ctx) => SimpleDialog(
-        title: const Text('Seleccionar moneda'),
+        title: Text(l10n.seleccionarMoneda),
         children: <Widget>[
           for (final CurrencyConfig preset in CurrencyConfig.presets)
             RadioListTile<String>(
@@ -75,7 +79,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: Text(preset.isoCode),
               subtitle: Text(
                 '${preset.symbol} · ${preset.locale} · '
-                '${preset.decimalDigits} decimales',
+                '${l10n.decimalesCuenta(preset.decimalDigits)}',
               ),
               secondary: Text(
                 formatMoney(preset.denominations.first, preset),
@@ -91,20 +95,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('¿Cambiar de moneda?'),
-        content: const Text(
-          'El turno actual se reinicia en la nueva moneda: se borran el '
-          'fondo inicial, los movimientos y el conteo. Los cierres '
-          'guardados se conservan en su moneda original.',
-        ),
+        title: Text(l10n.cambiarMonedaTitulo),
+        content: Text(l10n.cambiarMonedaCuerpo),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(l10n.cancelar),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Cambiar moneda'),
+            child: Text(l10n.cambiarMonedaBoton),
           ),
         ],
       ),
@@ -134,20 +134,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _confirmClearAll(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('¿Eliminar todos los datos?'),
+        title: Text(l10n.eliminarTodosConfirmTitulo),
         content: Text(
-          'Se borrarán el fondo inicial, los ${widget.currentEntriesCount} '
-          'movimientos del turno, el conteo de billetes y monedas, y los '
-          '${widget.closingsCount} cierres guardados. Esta acción no se puede '
-          'deshacer.',
+          l10n.eliminarTodosConfirmCuerpo(
+            widget.currentEntriesCount,
+            widget.closingsCount,
+          ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(l10n.cancelar),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -155,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               foregroundColor: const Color(0xFF2A0E0E),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Eliminar todo'),
+            child: Text(l10n.eliminarTodo),
           ),
         ],
       ),
@@ -203,14 +204,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: <Widget>[
           ListTile(
             leading: const Icon(Icons.payments_outlined, color: mutedColor),
-            title: const Text('Moneda'),
+            title: Text(l10n.moneda),
             subtitle: Text(
               '${_config.symbol} · ${_config.isoCode} · ${_config.locale}',
               style: const TextStyle(color: mutedColor, fontSize: 12),
             ),
             trailing: TextButton(
               onPressed: _pickCurrency,
-              child: const Text('Cambiar'),
+              child: Text(l10n.cambiar),
             ),
           ),
           const Divider(),
@@ -219,8 +220,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text(
-                  'Billetes y monedas que cuentas',
+                Text(
+                  l10n.billetesYMonedas,
                   style: TextStyle(color: mutedColor, fontSize: 13),
                 ),
                 const SizedBox(height: spaceSm),
@@ -251,7 +252,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     onPressed: _addDenomination,
                     icon: const Icon(Icons.add),
-                    label: const Text('Agregar denominación'),
+                    label: Text(l10n.agregarDenominacion),
                   ),
                 ),
               ],
@@ -264,11 +265,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 68,
         titleSpacing: spaceLg,
-        title: const Text('Ajustes'),
+        title: Text(l10n.tabAjustes),
         backgroundColor: appBackground,
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
@@ -278,35 +280,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(spaceLg),
         children: <Widget>[
-          _sectionTitle('DATOS EN ESTE DISPOSITIVO'),
+          _sectionTitle(l10n.datosDispositivo),
           Card(
             child: Column(
               children: <Widget>[
                 _infoRow(
                   Icons.receipt_long_outlined,
-                  'Movimientos del turno actual',
+                  l10n.movimientosTurnoActual,
                   '${widget.currentEntriesCount}',
                 ),
                 const Divider(),
                 _infoRow(
                   Icons.history,
-                  'Cierres guardados',
+                  l10n.cierresGuardados,
                   '${widget.closingsCount}',
                 ),
               ],
             ),
           ),
           const SizedBox(height: spaceXl),
-          _sectionTitle('MONEDA'),
+          _sectionTitle(l10n.monedaSeccion),
           _buildCurrencySection(),
           const SizedBox(height: spaceXl),
-          _sectionTitle('ACTUALIZACIONES'),
+          _sectionTitle(l10n.actualizacionesSeccion),
           Card(
             child: Column(
               children: <Widget>[
                 ListTile(
                   leading: const Icon(Icons.system_update, color: mutedColor),
-                  title: const Text('Versión actual'),
+                  title: Text(l10n.versionActual),
                   trailing: FutureBuilder<String>(
                     future: Actualizaciones.versionActual(),
                     builder:
@@ -333,8 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: <Widget>[
                           if (nueva != null) ...<Widget>[
                             Text(
-                              'Hay una versión nueva disponible: '
-                              '${nueva.version}',
+                              l10n.hayVersionNueva(nueva.version),
                               style: const TextStyle(
                                 color: accentColor,
                                 fontWeight: FontWeight.w700,
@@ -352,7 +353,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 context,
                               ),
                               icon: const Icon(Icons.system_update),
-                              label: const Text('Buscar actualizaciones'),
+                              label: Text(l10n.buscarActualizaciones),
                             ),
                           ),
                         ],
@@ -364,7 +365,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: spaceXl),
-          _sectionTitle('ELIMINAR DATOS'),
+          _sectionTitle(l10n.eliminarDatosSeccion),
           Card(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radiusLg),
@@ -375,13 +376,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const Row(
+                  Row(
                     children: <Widget>[
-                      Icon(Icons.delete_forever_outlined, color: dangerColor),
+                      const Icon(Icons.delete_forever_outlined,
+                          color: dangerColor),
                       SizedBox(width: spaceMd),
                       Expanded(
                         child: Text(
-                          'Eliminar todos los datos',
+                          l10n.eliminarTodosTitulo,
                           style: TextStyle(
                             color: dangerColor,
                             fontWeight: FontWeight.w700,
@@ -392,11 +394,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: spaceSm),
-                  const Text(
-                    'Borra el turno abierto y todos los cierres guardados '
-                    'de este dispositivo. Sin cuenta ni copia en la nube: '
-                    'no se puede deshacer.',
-                    style: TextStyle(color: mutedColor, fontSize: 13),
+                  Text(
+                    l10n.eliminarTodosCuerpo,
+                    style: const TextStyle(color: mutedColor, fontSize: 13),
                   ),
                   const SizedBox(height: spaceMd),
                   SizedBox(
@@ -409,7 +409,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       onPressed: () => _confirmClearAll(context),
                       icon: const Icon(Icons.delete_forever_outlined),
-                      label: const Text('Eliminar todo'),
+                      label: Text(l10n.eliminarTodo),
                     ),
                   ),
                 ],
@@ -464,8 +464,9 @@ class _AddDenominationDialogState extends State<_AddDenominationDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return AlertDialog(
-      title: const Text('Agregar denominación'),
+      title: Text(l10n.agregarDenominacion),
       content: Form(
         key: _formKey,
         child: TextFormField(
@@ -478,16 +479,16 @@ class _AddDenominationDialogState extends State<_AddDenominationDialog> {
             ThousandsSeparatorFormatter.forConfig(widget.currency),
           ],
           decoration: InputDecoration(
-            labelText: 'Valor del billete o moneda',
+            labelText: l10n.valorDenominacion,
             prefixText: '${widget.currency.symbol} ',
           ),
           validator: (String? value) {
             final int? parsed = parseAmount(value ?? '', widget.currency);
             if (parsed == null || parsed < 1 || parsed > maxAmount) {
-              return 'Ingresa un valor válido.';
+              return l10n.valorInvalido;
             }
             if (widget.existing.contains(parsed)) {
-              return 'Esa denominación ya está en la lista.';
+              return l10n.denominacionDuplicada;
             }
             return null;
           },
@@ -497,9 +498,9 @@ class _AddDenominationDialogState extends State<_AddDenominationDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: Text(l10n.cancelar),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Agregar')),
+        FilledButton(onPressed: _submit, child: Text(l10n.agregar)),
       ],
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:smart_calculator/data/shared_preferences_shift_repository.dart';
 import 'package:smart_calculator/domain/entities/shift.dart';
+import 'package:smart_calculator/l10n/app_localizations_es.dart';
 import 'package:smart_calculator/presentation/formatting.dart';
 
 class _MemoryStore implements KeyValueStore {
@@ -237,7 +238,9 @@ void main() {
       final result = await repo.loadState();
       final CurrentShift shift = result.currentShift;
       expect(shift.openingFloat, 40000);
-      expect(shift.coins, 2500);
+      // Excluyentes: al contar billetes, el suelto puesto antes queda en 0.
+      expect(shift.coins, 0);
+      expect(shift.counted, 100000);
       expect(shift.noteCounts[50000], 2);
       expect(shift.sales, 15000);
       expect(shift.purchases, 6000);
@@ -247,6 +250,27 @@ void main() {
       final afterDelete = await repo.loadState();
       expect(afterDelete.currentShift.entries, hasLength(1));
       expect(afterDelete.currentShift.sales, 0);
+    });
+
+    test('efectivo suelto y conteo de billetes son excluyentes', () async {
+      await repo.setNoteCount(5000, 2);
+      await repo.setCoins(2500);
+      CurrentShift current = (await repo.loadState()).currentShift;
+      expect(current.coins, 2500);
+      expect(current.noteCounts[5000], 0);
+      expect(current.counted, 2500);
+
+      // Contar un billete vuelve el suelto a cero (no se suman).
+      await repo.setNoteCount(5000, 1);
+      current = (await repo.loadState()).currentShift;
+      expect(current.coins, 0);
+      expect(current.counted, 5000);
+
+      // Poner el suelto en cero no borra el conteo.
+      await repo.setCoins(0);
+      current = (await repo.loadState()).currentShift;
+      expect(current.noteCounts[5000], 1);
+      expect(current.counted, 5000);
     });
 
     test('validaciones de escritura lanzan ArgumentError', () async {
@@ -434,7 +458,8 @@ void main() {
         ],
       ).toSnapshot(id: 9, createdAt: DateTime(2026, 1, 2, 19, 30));
 
-      final String summary = formatClosingSummary(snapshot);
+      final String summary =
+          formatClosingSummary(snapshot, AppLocalizationsEs());
       expect(summary, contains('*CIERRE DE TURNO'));
       expect(summary, contains('Fondo inicial:'));
       expect(summary, contains('Efectivo esperado:'));

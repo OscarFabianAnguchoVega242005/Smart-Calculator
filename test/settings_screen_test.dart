@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:smart_calculator/domain/entities/shift.dart';
+import 'package:smart_calculator/l10n/app_localizations.dart';
 import 'package:smart_calculator/presentation/app_theme.dart';
 import 'package:smart_calculator/presentation/screens/settings_screen.dart';
 
@@ -26,6 +27,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildAppTheme(),
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: SettingsScreen(
           currentEntriesCount: 3,
           closingsCount: 2,
@@ -83,6 +87,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildAppTheme(),
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: SettingsScreen(
           currentEntriesCount: 0,
           closingsCount: 0,

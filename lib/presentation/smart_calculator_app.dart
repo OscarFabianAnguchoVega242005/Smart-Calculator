@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/repositories/shift_storage_repository.dart';
+import '../l10n/app_localizations.dart';
 import 'app_theme.dart';
 import 'screens/home_screen.dart';
 
@@ -19,6 +20,8 @@ class SmartCalculatorApp extends StatelessWidget {
       title: 'Smart Calculator',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: HomeScreen(repository: repository),
     );
   }

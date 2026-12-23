@@ -1,0 +1,302 @@
+{
+  "@@locale": "en",
+  "tabTurno": "Shift",
+  "tabMovimientos": "Movements",
+  "tabCalculadora": "Calculator",
+  "tabCierres": "Closings",
+  "tabAjustes": "Settings",
+  "appSubtitle": "Float, sales, purchases and cash count",
+  "esperado": "Expected",
+  "contado": "Counted",
+  "diferencia": "Difference",
+  "diferenciaExacto": "Difference · Exact",
+  "diferenciaSobra": "Difference · Over",
+  "diferenciaFalta": "Difference · Short",
+  "exacto": "Exact",
+  "sobra": "Over",
+  "falta": "Short",
+  "ventas": "Sales",
+  "compras": "Purchases",
+  "fondoInicial": "Opening float",
+  "reiniciarCero": "Reset to 0",
+  "apertura": "Opening",
+  "aperturaHint": "Opening float (optional, defaults to 0)",
+  "conteoBilletes": "Bill count",
+  "monedasSencillo": "Loose cash",
+  "guardarCierre": "Save shift closing",
+  "agregarVenta": "Add sale",
+  "agregarCompra": "Add purchase",
+  "venta": "Sale",
+  "compra": "Purchase",
+  "ventaRapida": "Quick sale",
+  "compraRapida": "Quick purchase",
+  "montoLabel": "Amount",
+  "notaOpcional": "Note (optional)",
+  "guardar": "Save",
+  "cancelar": "Cancel",
+  "agregar": "Add",
+  "eliminar": "Delete",
+  "reintentar": "Retry",
+  "montoInvalidoRango": "Enter a valid amount ({min} to {max}).",
+  "@montoInvalidoRango": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "montoRequerido": "Amount required (from {min} to {max}).",
+  "@montoRequerido": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "valorInvalido": "Enter a valid value.",
+  "denominacionDuplicada": "That denomination is already in the list.",
+  "maxBilletes": "Maximum 100,000 notes per denomination.",
+  "ventaAgregada": "Sale added",
+  "compraAgregada": "Purchase added",
+  "movimientoEliminado": "Entry deleted",
+  "cierreGuardado": "Closing saved.",
+  "cierreEliminado": "Closing deleted.",
+  "datosEliminados": "Data deleted.",
+  "monedaActualizada": "Currency updated.",
+  "turnoNuevoIniciado": "New shift started.",
+  "cierreCopiado": "Closing copied. Paste it in WhatsApp.",
+  "errorGuardarValor": "That value could not be saved. Check the amount.",
+  "eliminarMovimientoTitulo": "Delete entry?",
+  "eliminarMovimientoCuerpo": "This action cannot be undone.",
+  "eliminarCierreTitulo": "Delete this closing?",
+  "eliminarCierreCuerpo": "The closing from {fecha} will be removed from history. This action cannot be undone.",
+  "@eliminarCierreCuerpo": {
+    "placeholders": {
+      "fecha": {
+        "type": "String"
+      }
+    }
+  },
+  "iniciarTurnoTitulo": "Start a new shift?",
+  "iniciarTurnoCuerpo": "The current shift will restart with the counted cash from the closing as opening float. The saved closing stays in history.",
+  "iniciar": "Start",
+  "nuevoTurno": "New shift",
+  "compartir": "Share",
+  "copiar": "Copy",
+  "errorCarga": "We could not load the shift. Check the storage and try again.",
+  "bannerRecuperado": "The local shift data was damaged or unreadable. An empty shift was started so you are not blocked; readable closings in history were kept.",
+  "entendido": "Got it",
+  "sinMovimientos": "No entries yet. Add the first sale or purchase.",
+  "sinCierres": "Your saved closings will appear here.",
+  "tocaNumeros": "Tap the numbers to calculate",
+  "agregarComoVenta": "Add as sale",
+  "agregarComoCompra": "Add as purchase",
+  "usarComoFondo": "Use as opening float",
+  "divCero": "Cannot divide by zero",
+  "resultadoFueraRango": "Result out of range",
+  "datosDispositivo": "DATA ON THIS DEVICE",
+  "movimientosTurnoActual": "Entries in current shift",
+  "cierresGuardados": "Saved closings",
+  "monedaSeccion": "CURRENCY",
+  "moneda": "Currency",
+  "cambiar": "Change",
+  "billetesYMonedas": "Notes and coins you count",
+  "agregarDenominacion": "Add denomination",
+  "quitarDenominacion": "Remove denomination",
+  "valorDenominacion": "Note or coin value",
+  "seleccionarMoneda": "Select currency",
+  "decimalesCuenta": "{count} decimal places",
+  "@decimalesCuenta": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cambiarMonedaTitulo": "Change currency?",
+  "cambiarMonedaCuerpo": "The current shift restarts in the new currency: opening float, entries and count are cleared. Saved closings keep their original currency.",
+  "cambiarMonedaBoton": "Change currency",
+  "actualizacionesSeccion": "UPDATES",
+  "versionActual": "Current version",
+  "buscarActualizaciones": "Check for updates",
+  "hayVersionNueva": "A new version is available: {version}",
+  "@hayVersionNueva": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "estasAlDia": "You are up to date. Version {version}",
+  "@estasAlDia": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "noComprobar": "Could not check. Check your internet connection.",
+  "eliminarDatosSeccion": "DELETE DATA",
+  "eliminarTodosTitulo": "Delete all data",
+  "eliminarTodosCuerpo": "Deletes the open shift and all saved closings on this device. No account or cloud copy: it cannot be undone.",
+  "eliminarTodo": "Delete everything",
+  "eliminarTodosConfirmTitulo": "Delete all data?",
+  "eliminarTodosConfirmCuerpo": "The opening float, the {entries} shift entries, the note and coin count, and the {closings} saved closings will be deleted. This action cannot be undone.",
+  "@eliminarTodosConfirmCuerpo": {
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "closings": {
+        "type": "int"
+      }
+    }
+  },
+  "versionDisponibleTitulo": "{name} {version} available",
+  "@versionDisponibleTitulo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "tienesVersion": "You have version {actual}.",
+  "@tienesVersion": {
+    "placeholders": {
+      "actual": {
+        "type": "String"
+      }
+    }
+  },
+  "instalaAquiTexto": "It will download right here and then you just tap \"Install\". Your data is kept.",
+  "abrePaginaTexto": "The download page will open: download the APK and install it over the current app. Your data is kept.",
+  "masTarde": "Later",
+  "descargar": "Download",
+  "permisoTitulo": "One permission, just this once",
+  "permisoCuerpo": "Android will ask you to allow Smart Calculator to install updates. Turn on \"Allow from this source\" and come back with the back button.",
+  "continuar": "Continue",
+  "sinPermisoAviso": "Without that permission it cannot install. Tap Download again whenever you want.",
+  "noPudoInstalarTitulo": "Could not install from here",
+  "noPudoInstalarCuerpo": "You can download it from the Smart Calculator page.",
+  "abrirPagina": "Open page",
+  "cerrar": "Close",
+  "noAbrirPagina": "Could not open {url}",
+  "@noAbrirPagina": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "descargandoTitulo": "Downloading {name} {version}",
+  "@descargandoTitulo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "noPudoDescargar": "Download failed",
+  "descargaCortada": "The download was cut off. Check your internet connection.",
+  "archivoInvalido": "The downloaded file is not valid.",
+  "verificandoArchivo": "Verifying the file…",
+  "progresoDescarga": "{got} of {total} MB",
+  "@progresoDescarga": {
+    "placeholders": {
+      "got": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "progresoSoloRecibido": "{got} MB",
+  "@progresoSoloRecibido": {
+    "placeholders": {
+      "got": {
+        "type": "String"
+      }
+    }
+  },
+  "firmaDistintaCuerpo": "This version must be installed from scratch. Before uninstalling, share your closings (Closings → Share). Uninstalling deletes the shift data.",
+  "resumenTitulo": "*SHIFT CLOSING · Smart Calculator*",
+  "resumenFondo": "Opening float: {amount}",
+  "@resumenFondo": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenVentas": "Sales: {amount}",
+  "@resumenVentas": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenCompras": "Purchases: {amount}",
+  "@resumenCompras": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenEsperado": "Expected cash: {amount}",
+  "@resumenEsperado": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenContado": "Counted cash: {amount}",
+  "@resumenContado": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenDiferencia": "Difference: {value}",
+  "@resumenDiferencia": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "resumenBilletes": "Notes:",
+  "resumenSinBilletes": "• No notes counted",
+  "resumenMonedas": "Loose coins/change: {amount}",
+  "@resumenMonedas": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "restarBillete": "Remove note",
+  "sumarBillete": "Add note",
+  "eliminarCierreTooltip": "Delete closing",
+  "calculadoraVenta": "Calculator · sale",
+  "calculadoraCompra": "Calculator · purchase",
+  "shareSubject": "Shift closing · Smart Calculator",
+  "montoSuelto": "Loose amount",
+  "conteoExcluyenteHint": "If you enter an amount here, the bill count is cleared (and counting bills zeroes this amount)."
+}

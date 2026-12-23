@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../domain/entities/shift.dart';
+import '../l10n/app_localizations.dart';
 
 /// Formato monetario dinámico según la moneda configurada.
 ///
@@ -219,16 +220,16 @@ class ThousandsSeparatorFormatter extends TextInputFormatter {
 /// con la que se cerró el turno.
 ///
 /// Usa `*negrita*` compatible con WhatsApp y montos formateados.
-String formatClosingSummary(ShiftSnapshot snapshot) {
+String formatClosingSummary(ShiftSnapshot snapshot, AppLocalizations l10n) {
   final CurrencyConfig config = snapshot.currency;
   final String date = DateFormat(
     'dd/MM/yyyy HH:mm',
     config.locale,
   ).format(snapshot.createdAt);
   final String difference = snapshot.variance == 0
-      ? 'Exacto'
+      ? l10n.exacto
       : '${formatMoney(snapshot.variance, config)}'
-          ' (${snapshot.variance > 0 ? 'sobra' : 'falta'})';
+          ' (${snapshot.variance > 0 ? l10n.sobra : l10n.falta})';
 
   final List<String> billLines = <String>[];
   for (final int denomination in config.denominations) {
@@ -242,20 +243,21 @@ String formatClosingSummary(ShiftSnapshot snapshot) {
   }
 
   final StringBuffer buffer = StringBuffer()
-    ..writeln('*CIERRE DE TURNO · Smart Calculator*')
+    ..writeln(l10n.resumenTitulo)
     ..writeln(date)
     ..writeln()
-    ..writeln('Fondo inicial: ${formatMoney(snapshot.openingFloat, config)}')
-    ..writeln('Ventas: ${formatMoney(snapshot.sales, config)}')
-    ..writeln('Compras: ${formatMoney(snapshot.purchases, config)}')
-    ..writeln('Efectivo esperado: ${formatMoney(snapshot.expected, config)}')
-    ..writeln('Efectivo contado: ${formatMoney(snapshot.counted, config)}')
-    ..writeln('Diferencia: $difference')
-    ..writeln()
-    ..writeln('Billetes:')
     ..writeln(
-      billLines.isEmpty ? '• Sin billetes contados' : billLines.join('\n'),
+      l10n.resumenFondo(formatMoney(snapshot.openingFloat, config)),
     )
-    ..writeln('Monedas/sencillo: ${formatMoney(snapshot.coins, config)}');
+    ..writeln(l10n.resumenVentas(formatMoney(snapshot.sales, config)))
+    ..writeln(l10n.resumenCompras(formatMoney(snapshot.purchases, config)))
+    ..writeln(l10n.resumenEsperado(formatMoney(snapshot.expected, config)))
+    ..writeln(l10n.resumenContado(formatMoney(snapshot.counted, config)))
+    ..writeln(l10n.resumenDiferencia(difference))
+    ..writeln(l10n.resumenBilletes)
+    ..writeln(
+      billLines.isEmpty ? l10n.resumenSinBilletes : billLines.join('\n'),
+    )
+    ..writeln(l10n.resumenMonedas(formatMoney(snapshot.coins, config)));
   return buffer.toString().trim();
 }

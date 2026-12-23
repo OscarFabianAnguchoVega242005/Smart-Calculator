@@ -62,10 +62,13 @@ abstract interface class ShiftStorageRepository {
   /// Fija fondo de apertura (opcional, por defecto 0) y persiste.
   Future<void> setOpeningFloat(int amount);
 
-  /// Fija monedas/sencillo y persiste.
+  /// Fija el efectivo suelto (unidades menores) y persiste. Si el monto
+  /// es > 0, borra el conteo de billetes: ambos métodos son excluyentes
+  /// para que el contado nunca sume dos veces.
   Future<void> setCoins(int amount);
 
-  /// Fija conteo de una denominación COP y persiste.
+  /// Fija conteo de una denominación y persiste. Si el conteo queda > 0,
+  /// pone el efectivo suelto en cero (ver [setCoins]).
   Future<void> setNoteCount(int denomination, int count);
 
   /// Guarda una foto de cierre en el historial y persiste de inmediato.
