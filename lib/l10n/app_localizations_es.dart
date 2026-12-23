@@ -60,7 +60,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get compras => 'Compras';
 
   @override
-  String get fondoInicial => 'Fondo inicial';
+  String get fondoInicial => 'Base inicial';
 
   @override
   String get reiniciarCero => 'Reiniciar a 0';
@@ -425,7 +425,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String resumenFondo(String amount) {
-    return 'Fondo inicial: $amount';
+    return 'Base inicial: $amount';
   }
 
   @override

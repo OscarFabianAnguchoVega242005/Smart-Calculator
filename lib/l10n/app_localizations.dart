@@ -203,7 +203,7 @@ abstract class AppLocalizations {
   /// No description provided for @fondoInicial.
   ///
   /// In es, this message translates to:
-  /// **'Fondo inicial'**
+  /// **'Base inicial'**
   String get fondoInicial;
 
   /// No description provided for @reiniciarCero.
@@ -845,7 +845,7 @@ abstract class AppLocalizations {
   /// No description provided for @resumenFondo.
   ///
   /// In es, this message translates to:
-  /// **'Fondo inicial: {amount}'**
+  /// **'Base inicial: {amount}'**
   String resumenFondo(String amount);
 
   /// No description provided for @resumenVentas.

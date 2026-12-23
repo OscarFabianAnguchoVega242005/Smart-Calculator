@@ -231,17 +231,8 @@ String formatClosingSummary(ShiftSnapshot snapshot, AppLocalizations l10n) {
       : '${formatMoney(snapshot.variance, config)}'
           ' (${snapshot.variance > 0 ? l10n.sobra : l10n.falta})';
 
-  final List<String> billLines = <String>[];
-  for (final int denomination in config.denominations) {
-    final int count = snapshot.noteCounts[denomination] ?? 0;
-    if (count > 0) {
-      billLines.add(
-        '• ${formatMoney(denomination, config)} × $count = '
-        '${formatMoney(denomination * count, config)}',
-      );
-    }
-  }
-
+  // Orden fijo del resumen compartido: base inicial, ventas, contado,
+  // compras y diferencia. Sin desglose de billetes ni efectivo suelto.
   final StringBuffer buffer = StringBuffer()
     ..writeln(l10n.resumenTitulo)
     ..writeln(date)
@@ -250,14 +241,8 @@ String formatClosingSummary(ShiftSnapshot snapshot, AppLocalizations l10n) {
       l10n.resumenFondo(formatMoney(snapshot.openingFloat, config)),
     )
     ..writeln(l10n.resumenVentas(formatMoney(snapshot.sales, config)))
-    ..writeln(l10n.resumenCompras(formatMoney(snapshot.purchases, config)))
-    ..writeln(l10n.resumenEsperado(formatMoney(snapshot.expected, config)))
     ..writeln(l10n.resumenContado(formatMoney(snapshot.counted, config)))
-    ..writeln(l10n.resumenDiferencia(difference))
-    ..writeln(l10n.resumenBilletes)
-    ..writeln(
-      billLines.isEmpty ? l10n.resumenSinBilletes : billLines.join('\n'),
-    )
-    ..writeln(l10n.resumenMonedas(formatMoney(snapshot.coins, config)));
+    ..writeln(l10n.resumenCompras(formatMoney(snapshot.purchases, config)))
+    ..writeln(l10n.resumenDiferencia(difference));
   return buffer.toString().trim();
 }

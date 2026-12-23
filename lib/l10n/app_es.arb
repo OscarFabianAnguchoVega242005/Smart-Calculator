@@ -17,7 +17,7 @@
   "falta": "Falta",
   "ventas": "Ventas",
   "compras": "Compras",
-  "fondoInicial": "Fondo inicial",
+  "fondoInicial": "Base inicial",
   "reiniciarCero": "Reiniciar a 0",
   "apertura": "Apertura",
   "aperturaHint": "Efectivo inicial del turno (opcional, por defecto 0)",
@@ -233,7 +233,7 @@
   },
   "firmaDistintaCuerpo": "Esta versión debe instalarse de nuevo desde cero. Antes de desinstalar, comparte tus cierres (Cierres → Compartir). Al desinstalar se borran los datos del turno.",
   "resumenTitulo": "*CIERRE DE TURNO · Smart Calculator*",
-  "resumenFondo": "Fondo inicial: {amount}",
+  "resumenFondo": "Base inicial: {amount}",
   "@resumenFondo": {
     "placeholders": {
       "amount": {

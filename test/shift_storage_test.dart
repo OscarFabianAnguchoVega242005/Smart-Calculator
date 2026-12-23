@@ -461,12 +461,27 @@ void main() {
       final String summary =
           formatClosingSummary(snapshot, AppLocalizationsEs());
       expect(summary, contains('*CIERRE DE TURNO'));
-      expect(summary, contains('Fondo inicial:'));
-      expect(summary, contains('Efectivo esperado:'));
+      expect(summary, contains('Base inicial:'));
+      expect(summary, contains('Ventas:'));
       expect(summary, contains('Efectivo contado:'));
+      expect(summary, contains('Compras:'));
       expect(summary, contains('Diferencia:'));
-      expect(summary, contains('Monedas/sencillo:'));
       expect(summary.contains('Exacto'), isTrue);
+      // Sin desglose de billetes, sin efectivo suelto y sin esperado.
+      expect(summary, isNot(contains('Billetes:')));
+      expect(summary, isNot(contains('Efectivo esperado:')));
+      expect(summary, isNot(contains('sencillo')));
+      // Orden fijo: base → ventas → contado → compras → diferencia.
+      final int iBase = summary.indexOf('Base inicial:');
+      final int iVentas = summary.indexOf('Ventas:');
+      final int iContado = summary.indexOf('Efectivo contado:');
+      final int iCompras = summary.indexOf('Compras:');
+      final int iDiferencia = summary.indexOf('Diferencia:');
+      expect(iBase, greaterThanOrEqualTo(0));
+      expect(iBase, lessThan(iVentas));
+      expect(iVentas, lessThan(iContado));
+      expect(iContado, lessThan(iCompras));
+      expect(iCompras, lessThan(iDiferencia));
     });
   });
 }

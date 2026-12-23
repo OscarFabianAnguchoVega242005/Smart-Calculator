@@ -50,10 +50,6 @@ class ClosingShareCard extends StatelessWidget {
       );
     }
 
-    final List<int> countedDenoms = config.denominations
-        .where((int d) => (snapshot.noteCounts[d] ?? 0) > 0)
-        .toList();
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(spaceLg),
@@ -119,67 +115,17 @@ class ClosingShareCard extends StatelessWidget {
           const SizedBox(height: spaceMd),
           const Divider(),
           const SizedBox(height: spaceSm),
-          row(l10n.esperado, formatMoney(snapshot.expected, config)),
+          // Mismo orden que el resumen de texto: base, ventas, contado,
+          // compras y diferencia. Sin desglose de billetes ni suelto.
+          row(l10n.fondoInicial, formatMoney(snapshot.openingFloat, config)),
+          row(l10n.ventas, formatMoney(snapshot.sales, config)),
           row(l10n.contado, formatMoney(snapshot.counted, config)),
+          row(l10n.compras, formatMoney(snapshot.purchases, config)),
           row(
             l10n.diferencia,
             exact ? l10n.exacto : formatMoney(snapshot.variance, config),
             color: varianceColor,
             bold: true,
-          ),
-          const SizedBox(height: spaceSm),
-          Text(
-            l10n.resumenBilletes,
-            style: const TextStyle(
-              color: mutedColor,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: spaceXs),
-          if (countedDenoms.isEmpty)
-            Text(
-              l10n.resumenSinBilletes,
-              style: const TextStyle(color: mutedColor),
-            )
-          else
-            for (final int d in countedDenoms)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: spaceXs),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        '• ${formatMoney(d, config)} × ${snapshot.noteCounts[d]}',
-                      ),
-                    ),
-                    Text(
-                      formatMoney(d * (snapshot.noteCounts[d] ?? 0), config),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          const SizedBox(height: spaceSm),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  l10n.monedasSencillo,
-                  style: const TextStyle(color: mutedColor),
-                ),
-              ),
-              Text(
-                formatMoney(snapshot.coins, config),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ],
           ),
           const SizedBox(height: spaceLg),
           Center(
