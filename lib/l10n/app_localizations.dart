@@ -943,6 +943,24 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Si escribes un monto aquí, el conteo de billetes se borra (y al revés: contar billetes pone este monto en cero).'**
   String get conteoExcluyenteHint;
+
+  /// No description provided for @firmaDisenadoPor.
+  ///
+  /// In es, this message translates to:
+  /// **'Diseñado por '**
+  String get firmaDisenadoPor;
+
+  /// No description provided for @firmaNombre.
+  ///
+  /// In es, this message translates to:
+  /// **'DevPro Solutions'**
+  String get firmaNombre;
+
+  /// No description provided for @firmaCompleta.
+  ///
+  /// In es, this message translates to:
+  /// **'Diseñado por DevPro Solutions'**
+  String get firmaCompleta;
 }
 
 class _AppLocalizationsDelegate

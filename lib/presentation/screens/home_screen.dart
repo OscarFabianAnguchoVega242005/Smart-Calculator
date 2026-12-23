@@ -154,15 +154,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       await action();
       await _refresh();
-      if (successMessage != null) {
+      if (successMessage != null && mounted) {
         _message(successMessage);
       }
     } on ArgumentError catch (_) {
-      _message(_l10n.errorGuardarValor);
+      if (mounted) _message(_l10n.errorGuardarValor);
     } on ShiftStorageException catch (_) {
-      _message(_l10n.errorCarga);
+      if (mounted) _message(_l10n.errorCarga);
     } catch (_) {
-      _message(_l10n.errorGuardarValor);
+      if (mounted) _message(_l10n.errorGuardarValor);
     }
   }
 
@@ -736,7 +736,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             height: minTouch,
             child: TextFormField(
               key: ValueKey<String>('count_$denomination-$count'),
-              initialValue: '$count',
+              // Cero fantasma: el campo arranca vacío y solo muestra el 0.
+              initialValue: count == 0 ? '' : '$count',
               textAlign: TextAlign.center,
               textAlignVertical: TextAlignVertical.center,
               keyboardType: TextInputType.number,
@@ -746,10 +747,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),
               ],
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                contentPadding:
-                    EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+                hintText: '0',
+                hintStyle: TextStyle(
+                  color: mutedColor.withValues(alpha: 0.45),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 4,
+                ),
               ),
               onFieldSubmitted: (String value) {
                 final int parsed = int.tryParse(value) ?? 0;
@@ -1180,8 +1187,11 @@ class _AmountDialogState extends State<_AmountDialog> {
   @override
   void initState() {
     super.initState();
+    // Cero inicial como fantasma (hint), no como texto: escribir reemplaza.
     _controller = TextEditingController(
-      text: minorToMajorText(widget.initialValue, widget.currency),
+      text: widget.initialValue == 0
+          ? ''
+          : minorToMajorText(widget.initialValue, widget.currency),
     );
   }
 
@@ -1195,7 +1205,7 @@ class _AmountDialogState extends State<_AmountDialog> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    widget.onSubmit(parseAmount(_controller.text, widget.currency)!);
+    widget.onSubmit(parseAmount(_controller.text, widget.currency) ?? 0);
     Navigator.pop(context);
   }
 
@@ -1217,9 +1227,13 @@ class _AmountDialogState extends State<_AmountDialog> {
           decoration: InputDecoration(
             labelText: _l10n.montoLabel,
             prefixText: '${widget.currency.symbol} ',
+            hintText: minorToMajorText(0, widget.currency),
+            hintStyle: TextStyle(color: mutedColor.withValues(alpha: 0.45)),
           ),
           validator: (String? value) {
-            final int? parsed = parseAmount(value ?? '', widget.currency);
+            final String text = value ?? '';
+            final int? parsed =
+                text.isEmpty ? 0 : parseAmount(text, widget.currency);
             if (parsed == null || parsed < widget.min || parsed > maxAmount) {
               return _l10n.montoInvalidoRango(
                 formatMoney(widget.min, widget.currency),
@@ -1319,6 +1333,8 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
               decoration: InputDecoration(
                 labelText: _l10n.montoLabel,
                 prefixText: '${widget.currency.symbol} ',
+                hintText: minorToMajorText(0, widget.currency),
+                hintStyle: TextStyle(color: mutedColor.withValues(alpha: 0.45)),
               ),
               validator: (String? value) {
                 final int? parsed = parseAmount(value ?? '', widget.currency);

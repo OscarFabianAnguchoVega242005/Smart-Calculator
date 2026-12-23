@@ -487,4 +487,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get conteoExcluyenteHint =>
       'Si escribes un monto aquí, el conteo de billetes se borra (y al revés: contar billetes pone este monto en cero).';
+
+  @override
+  String get firmaDisenadoPor => 'Diseñado por ';
+
+  @override
+  String get firmaNombre => 'DevPro Solutions';
+
+  @override
+  String get firmaCompleta => 'Diseñado por DevPro Solutions';
 }

@@ -486,4 +486,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get conteoExcluyenteHint =>
       'If you enter an amount here, the bill count is cleared (and counting bills zeroes this amount).';
+
+  @override
+  String get firmaDisenadoPor => 'Designed by ';
+
+  @override
+  String get firmaNombre => 'DevPro Solutions';
+
+  @override
+  String get firmaCompleta => 'Designed by DevPro Solutions';
 }

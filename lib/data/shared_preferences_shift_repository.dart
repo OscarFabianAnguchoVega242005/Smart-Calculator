@@ -93,9 +93,11 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
 
     bool recovered = false;
     CurrencyConfig currencyConfig = CurrencyConfig.cop;
+    bool configUsable = false;
     if (configRaw != null) {
       try {
         currencyConfig = _decodeConfigStrict(configRaw);
+        configUsable = true;
       } on FormatException {
         recovered = true;
       }
@@ -111,6 +113,11 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
       } on FormatException {
         recovered = true;
       }
+    }
+    if (!configUsable) {
+      // Configuración ausente/corrupta pero turno legible: manda la moneda
+      // embebida en el turno para no mezclar formato con denominaciones.
+      currencyConfig = current.currency;
     }
 
     List<ShiftSnapshot> history = <ShiftSnapshot>[];

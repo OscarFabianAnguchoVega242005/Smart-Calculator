@@ -298,5 +298,8 @@
   "calculadoraCompra": "Calculator · purchase",
   "shareSubject": "Shift closing · Smart Calculator",
   "montoSuelto": "Loose amount",
-  "conteoExcluyenteHint": "If you enter an amount here, the bill count is cleared (and counting bills zeroes this amount)."
+  "conteoExcluyenteHint": "If you enter an amount here, the bill count is cleared (and counting bills zeroes this amount).",
+  "firmaDisenadoPor": "Designed by ",
+  "firmaNombre": "DevPro Solutions",
+  "firmaCompleta": "Designed by DevPro Solutions"
 }

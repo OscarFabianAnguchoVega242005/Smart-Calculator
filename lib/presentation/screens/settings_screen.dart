@@ -4,6 +4,7 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/entities/shift.dart';
 import '../../services/actualizaciones.dart';
@@ -417,7 +418,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: spaceXl),
+          const _Firma(),
+          const SizedBox(height: spaceXl),
         ],
+      ),
+    );
+  }
+}
+
+/// Firma del autor: discreta, al pie de Ajustes. Abre el portafolio.
+class _Firma extends StatelessWidget {
+  const _Firma();
+
+  static final Uri _web = Uri.parse('https://devpro-solutions.pages.dev');
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    return Semantics(
+      link: true,
+      label: l10n.firmaCompleta,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => launchUrl(_web, mode: LaunchMode.externalApplication),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+          child: Text.rich(
+            TextSpan(
+              text: l10n.firmaDisenadoPor,
+              children: <TextSpan>[
+                TextSpan(
+                  text: l10n.firmaNombre,
+                  style: const TextStyle(
+                    color: Color(0xFF00D9FF),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.45),
+              fontSize: 12,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -481,6 +527,8 @@ class _AddDenominationDialogState extends State<_AddDenominationDialog> {
           decoration: InputDecoration(
             labelText: l10n.valorDenominacion,
             prefixText: '${widget.currency.symbol} ',
+            hintText: minorToMajorText(0, widget.currency),
+            hintStyle: TextStyle(color: mutedColor.withValues(alpha: 0.45)),
           ),
           validator: (String? value) {
             final int? parsed = parseAmount(value ?? '', widget.currency);

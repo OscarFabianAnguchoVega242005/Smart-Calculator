@@ -298,5 +298,8 @@
   "calculadoraCompra": "Calculadora · compra",
   "shareSubject": "Cierre de turno · Smart Calculator",
   "montoSuelto": "Monto suelto",
-  "conteoExcluyenteHint": "Si escribes un monto aquí, el conteo de billetes se borra (y al revés: contar billetes pone este monto en cero)."
+  "conteoExcluyenteHint": "Si escribes un monto aquí, el conteo de billetes se borra (y al revés: contar billetes pone este monto en cero).",
+  "firmaDisenadoPor": "Diseñado por ",
+  "firmaNombre": "DevPro Solutions",
+  "firmaCompleta": "Diseñado por DevPro Solutions"
 }
