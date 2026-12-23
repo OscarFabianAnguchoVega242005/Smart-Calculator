@@ -3,8 +3,10 @@
 // se mantiene la importacion estandar.
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
@@ -16,6 +18,7 @@ import '../../l10n/app_localizations.dart';
 import '../app_theme.dart';
 import '../formatting.dart';
 import '../widgets/calculator_panel.dart';
+import '../widgets/closing_share_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/kpi_card.dart';
 import 'settings_screen.dart';
@@ -54,6 +57,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   CurrentShift _shift = CurrentShift.empty();
   List<ShiftSnapshot> _history = <ShiftSnapshot>[];
   CurrencyConfig _config = CurrencyConfig.cop;
+  final Map<int, TextEditingController> _denomControllers =
+      <int, TextEditingController>{};
+  final Map<int, FocusNode> _denomFocusNodes = <int, FocusNode>{};
+  bool _oldShiftBannerDismissed = false;
   Timer? _timerActualizaciones;
 
   ShiftStorageRepository get _repo => widget.repository;
@@ -94,7 +101,109 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timerActualizaciones?.cancel();
+    for (final TextEditingController c in _denomControllers.values) {
+      c.dispose();
+    }
+    for (final FocusNode n in _denomFocusNodes.values) {
+      n.dispose();
+    }
     super.dispose();
+  }
+
+  String _countText(int denomination) {
+    final int count = _shift.noteCounts[denomination] ?? 0;
+    return count == 0 ? '' : '$count';
+  }
+
+  TextEditingController _denomController(int denomination) {
+    return _denomControllers.putIfAbsent(
+      denomination,
+      () => TextEditingController(text: _countText(denomination)),
+    );
+  }
+
+  FocusNode _denomFocusNode(int denomination) {
+    return _denomFocusNodes.putIfAbsent(denomination, () {
+      final FocusNode node = FocusNode();
+      node.addListener(() {
+        if (node.hasFocus) {
+          final TextEditingController? c = _denomControllers[denomination];
+          if (c != null) {
+            c.selection = TextSelection(
+              baseOffset: 0,
+              extentOffset: c.text.length,
+            );
+          }
+        }
+      });
+      return node;
+    });
+  }
+
+  /// Sincroniza controllers/focos con el conteo y la moneda vigentes
+  /// (tras cargar, mutar o cambiar de moneda).
+  void _syncDenomControllers() {
+    final List<int> stale = _denomControllers.keys
+        .where((int d) => !_config.denominations.contains(d))
+        .toList();
+    for (final int d in stale) {
+      _denomControllers.remove(d)?.dispose();
+      _denomFocusNodes.remove(d)?.dispose();
+    }
+    for (final int d in _config.denominations) {
+      final TextEditingController c = _denomController(d);
+      _denomFocusNode(d);
+      final String want = _countText(d);
+      if (c.text != want) {
+        c.value = TextEditingValue(
+          text: want,
+          selection: TextSelection.collapsed(offset: want.length),
+        );
+      }
+    }
+  }
+
+  /// Tras confirmar una cantidad, el foco salta a la siguiente denominación
+  /// (conteo rápido con el teclado numérico).
+  void _focusNextDenomination(int current) {
+    final int index = _config.denominations.indexOf(current);
+    if (index < 0 || index >= _config.denominations.length - 1) {
+      _denomFocusNodes[current]?.unfocus();
+      return;
+    }
+    final int next = _config.denominations[index + 1];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _denomFocusNodes[next]?.requestFocus();
+    });
+  }
+
+  bool get _shiftIsOld {
+    if (_shift.entries.isEmpty) return false;
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    return _shift.entries.any(
+      (LedgerEntry e) =>
+          DateTime(e.createdAt.year, e.createdAt.month, e.createdAt.day)
+              .isBefore(today),
+    );
+  }
+
+  Future<void> _closeAndRestart() async {
+    final DateTime now = DateTime.now();
+    final ShiftSnapshot snapshot = _shift.toSnapshot(
+      id: now.microsecondsSinceEpoch,
+      createdAt: now,
+    );
+    await _runMutation(() async {
+      await _repo.saveClosing(snapshot);
+      await _repo.resetCurrentShift(newOpeningFloat: snapshot.counted);
+    }, successMessage: _l10n.turnoNuevoIniciado);
+    if (mounted) {
+      setState(() {
+        _oldShiftBannerDismissed = true;
+        _tab = 0;
+      });
+    }
   }
 
   /// Carga inicial sin `setState` síncrono en `initState`: los valores por
@@ -136,6 +245,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         _error = null;
       });
+      _syncDenomControllers();
     } on ShiftStorageException catch (_) {
       if (mounted) {
         setState(() => _error = _l10n.errorCarga);
@@ -195,10 +305,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             kind == EntryKind.sale ? _l10n.ventaAgregada : _l10n.compraAgregada,
       );
 
-  Future<void> _deleteEntry(int id) => _runMutation(
-        () => _repo.deleteEntry(id),
-        successMessage: _l10n.movimientoEliminado,
-      );
+  void _showUndoSnackBar(String text, Future<void> Function() undo) {
+    final AppLocalizations l10n = _l10n;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(text),
+        action: SnackBarAction(
+          label: l10n.deshacer,
+          textColor: accentColor,
+          onPressed: () => _runMutation(undo),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteEntryWithUndo(LedgerEntry entry) async {
+    await _runMutation(() => _repo.deleteEntry(entry.id));
+    if (!mounted) return;
+    _showUndoSnackBar(
+      _l10n.movimientoEliminado,
+      () => _repo.restoreEntry(entry),
+    );
+  }
 
   Future<void> _deleteClosing(ShiftSnapshot snapshot) async {
     final bool? confirmed = await showDialog<bool>(
@@ -229,9 +359,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (confirmed != true) {
       return;
     }
-    await _runMutation(
-      () => _repo.deleteClosing(snapshot.id),
-      successMessage: _l10n.cierreEliminado,
+    await _runMutation(() => _repo.deleteClosing(snapshot.id));
+    if (!mounted) return;
+    _showUndoSnackBar(
+      _l10n.cierreEliminado,
+      () => _repo.restoreClosing(snapshot),
     );
   }
 
@@ -259,6 +391,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           currencyConfig: _config,
           onClearAllData: _clearAllData,
           onSaveCurrency: _saveCurrencyConfig,
+          onExportBackup: () => _repo.exportBackup(),
+          onImportBackup: (String json) => _repo.importBackup(json),
         ),
       ),
     );
@@ -457,6 +591,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   children: <Widget>[
                     if (_recovered && !_bannerDismissed)
                       _buildRecoveredBanner(),
+                    if (_shiftIsOld && !_oldShiftBannerDismissed)
+                      _buildOldShiftBanner(),
                     Expanded(
                       child: IndexedStack(
                         index: _tab,
@@ -539,6 +675,56 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             FilledButton(onPressed: _load, child: Text(_l10n.reintentar)),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildOldShiftBanner() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(spaceLg, spaceMd, spaceLg, 0),
+      padding: const EdgeInsets.fromLTRB(spaceMd, spaceMd, spaceMd, spaceXs),
+      decoration: BoxDecoration(
+        color: appSurface,
+        borderRadius: BorderRadius.circular(radiusMd),
+        border: Border.all(color: hairlineBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Icon(Icons.schedule, color: accentColor),
+              const SizedBox(width: spaceMd),
+              Expanded(
+                child: Text(
+                  _l10n.turnoViejoCuerpo,
+                  style: const TextStyle(fontSize: 13, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: spaceXs,
+              children: <Widget>[
+                TextButton(
+                  onPressed: () => setState(() {
+                    _oldShiftBannerDismissed = true;
+                    _tab = 0;
+                  }),
+                  child: Text(_l10n.revisarTurno),
+                ),
+                TextButton(
+                  onPressed: _closeAndRestart,
+                  child: Text(_l10n.cerrarYAbrirNuevo),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -724,10 +910,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           IconButton(
             constraints:
                 const BoxConstraints(minWidth: minTouch, minHeight: minTouch),
-            onPressed: () => _setNoteCount(
-              denomination,
-              (count - 1).clamp(0, maxNoteCount),
-            ),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _setNoteCount(denomination, (count - 1).clamp(0, maxNoteCount));
+            },
             icon: const Icon(Icons.remove_circle_outline),
             tooltip: _l10n.restarBillete,
           ),
@@ -735,9 +921,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             width: 60,
             height: minTouch,
             child: TextFormField(
-              key: ValueKey<String>('count_$denomination-$count'),
+              controller: _denomController(denomination),
+              focusNode: _denomFocusNode(denomination),
               // Cero fantasma: el campo arranca vacío y solo muestra el 0.
-              initialValue: count == 0 ? '' : '$count',
               textAlign: TextAlign.center,
               textAlignVertical: TextAlignVertical.center,
               keyboardType: TextInputType.number,
@@ -765,16 +951,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   return;
                 }
                 _setNoteCount(denomination, parsed);
+                _focusNextDenomination(denomination);
               },
             ),
           ),
           IconButton(
             constraints:
                 const BoxConstraints(minWidth: minTouch, minHeight: minTouch),
-            onPressed: () => _setNoteCount(
-              denomination,
-              (count + 1).clamp(0, maxNoteCount),
-            ),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _setNoteCount(denomination, (count + 1).clamp(0, maxNoteCount));
+            },
             icon: const Icon(Icons.add_circle_outline),
             tooltip: _l10n.sumarBillete,
           ),
@@ -946,7 +1133,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: const Icon(Icons.delete_outline),
           ),
           confirmDismiss: (_) => _confirmDelete(),
-          onDismissed: (_) => _deleteEntry(entry.id),
+          onDismissed: (_) => _deleteEntryWithUndo(entry),
           child: Material(
             color: appSurface,
             child: ListTile(
@@ -1126,6 +1313,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   icon: const Icon(Icons.share),
                   label: Text(_l10n.compartir),
                 ),
+                OutlinedButton.icon(
+                  onPressed: () => _shareClosingImage(snapshot),
+                  icon: const Icon(Icons.image_outlined),
+                  label: Text(_l10n.compartirImagen),
+                ),
                 TextButton.icon(
                   onPressed: () => _copySummary(summary),
                   icon: const Icon(Icons.copy_outlined),
@@ -1141,6 +1333,63 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  Future<XFile?> _captureClosingImage(GlobalKey boundaryKey) async {
+    final RenderRepaintBoundary? boundary = boundaryKey.currentContext
+        ?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) {
+      return null;
+    }
+    final ui.Image image = await boundary.toImage(pixelRatio: 3);
+    final ByteData? bytes = await image.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    if (bytes == null) {
+      return null;
+    }
+    return XFile.fromData(
+      bytes.buffer.asUint8List(),
+      name: 'cierre.png',
+      mimeType: 'image/png',
+    );
+  }
+
+  Future<void> _shareClosingImage(ShiftSnapshot snapshot) async {
+    final GlobalKey boundaryKey = GlobalKey();
+    final AppLocalizations l10n = _l10n;
+    final XFile? file = await showDialog<XFile>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(l10n.compartirImagen),
+        content: SingleChildScrollView(
+          child: RepaintBoundary(
+            key: boundaryKey,
+            child: ClosingShareCard(snapshot: snapshot),
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.cancelar),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              final XFile? captured = await _captureClosingImage(boundaryKey);
+              if (!ctx.mounted) {
+                return;
+              }
+              Navigator.pop(ctx, captured);
+            },
+            icon: const Icon(Icons.share),
+            label: Text(l10n.compartirImagen),
+          ),
+        ],
+      ),
+    );
+    if (file != null) {
+      await Share.shareXFiles(<XFile>[file]);
+    }
   }
 
   Future<void> _shareSummary(String summary) async {

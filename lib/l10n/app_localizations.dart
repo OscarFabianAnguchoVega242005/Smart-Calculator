@@ -419,7 +419,7 @@ abstract class AppLocalizations {
   /// No description provided for @eliminarMovimientoCuerpo.
   ///
   /// In es, this message translates to:
-  /// **'Esta acción no se puede deshacer.'**
+  /// **'Se eliminará este movimiento. Podrás deshacerlo desde el aviso.'**
   String get eliminarMovimientoCuerpo;
 
   /// No description provided for @eliminarCierreTitulo.
@@ -431,7 +431,7 @@ abstract class AppLocalizations {
   /// No description provided for @eliminarCierreCuerpo.
   ///
   /// In es, this message translates to:
-  /// **'Se eliminará el cierre del {fecha} del historial. Esta acción no se puede deshacer.'**
+  /// **'Se eliminará el cierre del {fecha} del historial. Podrás deshacerlo desde el aviso.'**
   String eliminarCierreCuerpo(String fecha);
 
   /// No description provided for @iniciarTurnoTitulo.
@@ -961,6 +961,96 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Diseñado por DevPro Solutions'**
   String get firmaCompleta;
+
+  /// No description provided for @deshacer.
+  ///
+  /// In es, this message translates to:
+  /// **'Deshacer'**
+  String get deshacer;
+
+  /// No description provided for @copiaSeguridadSeccion.
+  ///
+  /// In es, this message translates to:
+  /// **'COPIA DE SEGURIDAD'**
+  String get copiaSeguridadSeccion;
+
+  /// No description provided for @exportarCopia.
+  ///
+  /// In es, this message translates to:
+  /// **'Exportar copia'**
+  String get exportarCopia;
+
+  /// No description provided for @importarCopia.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar copia'**
+  String get importarCopia;
+
+  /// No description provided for @importar.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar'**
+  String get importar;
+
+  /// No description provided for @importarCopiaTitulo.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar copia de seguridad'**
+  String get importarCopiaTitulo;
+
+  /// No description provided for @importarCopiaHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Pega aquí el contenido de una copia exportada. Reemplaza el turno e historial actuales.'**
+  String get importarCopiaHint;
+
+  /// No description provided for @copiaImportada.
+  ///
+  /// In es, this message translates to:
+  /// **'Copia importada.'**
+  String get copiaImportada;
+
+  /// No description provided for @copiaInvalida.
+  ///
+  /// In es, this message translates to:
+  /// **'La copia pegada no es válida.'**
+  String get copiaInvalida;
+
+  /// No description provided for @copiaAsunto.
+  ///
+  /// In es, this message translates to:
+  /// **'Copia de seguridad Smart Calculator'**
+  String get copiaAsunto;
+
+  /// No description provided for @compartirImagen.
+  ///
+  /// In es, this message translates to:
+  /// **'Compartir imagen'**
+  String get compartirImagen;
+
+  /// No description provided for @turnoViejoCuerpo.
+  ///
+  /// In es, this message translates to:
+  /// **'Este turno lleva abierto desde días anteriores.'**
+  String get turnoViejoCuerpo;
+
+  /// No description provided for @cerrarYAbrirNuevo.
+  ///
+  /// In es, this message translates to:
+  /// **'Cerrar y abrir nuevo'**
+  String get cerrarYAbrirNuevo;
+
+  /// No description provided for @revisarTurno.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisar turno'**
+  String get revisarTurno;
+
+  /// No description provided for @copiaSeguridadCuerpo.
+  ///
+  /// In es, this message translates to:
+  /// **'Guarda el turno, el conteo y todos los cierres en un archivo JSON para conservarlos fuera de la app o moverlos a otro teléfono.'**
+  String get copiaSeguridadCuerpo;
 }
 
 class _AppLocalizationsDelegate

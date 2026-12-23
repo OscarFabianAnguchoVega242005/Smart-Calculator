@@ -174,14 +174,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eliminarMovimientoTitulo => '¿Eliminar movimiento?';
 
   @override
-  String get eliminarMovimientoCuerpo => 'Esta acción no se puede deshacer.';
+  String get eliminarMovimientoCuerpo =>
+      'Se eliminará este movimiento. Podrás deshacerlo desde el aviso.';
 
   @override
   String get eliminarCierreTitulo => '¿Eliminar este cierre?';
 
   @override
   String eliminarCierreCuerpo(String fecha) {
-    return 'Se eliminará el cierre del $fecha del historial. Esta acción no se puede deshacer.';
+    return 'Se eliminará el cierre del $fecha del historial. Podrás deshacerlo desde el aviso.';
   }
 
   @override
@@ -496,4 +497,52 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get firmaCompleta => 'Diseñado por DevPro Solutions';
+
+  @override
+  String get deshacer => 'Deshacer';
+
+  @override
+  String get copiaSeguridadSeccion => 'COPIA DE SEGURIDAD';
+
+  @override
+  String get exportarCopia => 'Exportar copia';
+
+  @override
+  String get importarCopia => 'Importar copia';
+
+  @override
+  String get importar => 'Importar';
+
+  @override
+  String get importarCopiaTitulo => 'Importar copia de seguridad';
+
+  @override
+  String get importarCopiaHint =>
+      'Pega aquí el contenido de una copia exportada. Reemplaza el turno e historial actuales.';
+
+  @override
+  String get copiaImportada => 'Copia importada.';
+
+  @override
+  String get copiaInvalida => 'La copia pegada no es válida.';
+
+  @override
+  String get copiaAsunto => 'Copia de seguridad Smart Calculator';
+
+  @override
+  String get compartirImagen => 'Compartir imagen';
+
+  @override
+  String get turnoViejoCuerpo =>
+      'Este turno lleva abierto desde días anteriores.';
+
+  @override
+  String get cerrarYAbrirNuevo => 'Cerrar y abrir nuevo';
+
+  @override
+  String get revisarTurno => 'Revisar turno';
+
+  @override
+  String get copiaSeguridadCuerpo =>
+      'Guarda el turno, el conteo y todos los cierres en un archivo JSON para conservarlos fuera de la app o moverlos a otro teléfono.';
 }

@@ -73,9 +73,9 @@
   "cierreCopiado": "Closing copied. Paste it in WhatsApp.",
   "errorGuardarValor": "That value could not be saved. Check the amount.",
   "eliminarMovimientoTitulo": "Delete entry?",
-  "eliminarMovimientoCuerpo": "This action cannot be undone.",
+  "eliminarMovimientoCuerpo": "This entry will be deleted. You can undo it from the notice.",
   "eliminarCierreTitulo": "Delete this closing?",
-  "eliminarCierreCuerpo": "The closing from {fecha} will be removed from history. This action cannot be undone.",
+  "eliminarCierreCuerpo": "The closing from {fecha} will be removed from history. You can undo it from the notice.",
   "@eliminarCierreCuerpo": {
     "placeholders": {
       "fecha": {
@@ -301,5 +301,20 @@
   "conteoExcluyenteHint": "If you enter an amount here, the bill count is cleared (and counting bills zeroes this amount).",
   "firmaDisenadoPor": "Designed by ",
   "firmaNombre": "DevPro Solutions",
-  "firmaCompleta": "Designed by DevPro Solutions"
+  "firmaCompleta": "Designed by DevPro Solutions",
+  "deshacer": "Undo",
+  "copiaSeguridadSeccion": "BACKUP",
+  "exportarCopia": "Export backup",
+  "importarCopia": "Import backup",
+  "importar": "Import",
+  "importarCopiaTitulo": "Import backup",
+  "importarCopiaHint": "Paste an exported backup here. It replaces the current shift and history.",
+  "copiaImportada": "Backup imported.",
+  "copiaInvalida": "The pasted backup is not valid.",
+  "copiaAsunto": "Smart Calculator backup",
+  "compartirImagen": "Share image",
+  "turnoViejoCuerpo": "This shift has been open since a previous day.",
+  "cerrarYAbrirNuevo": "Close and start new",
+  "revisarTurno": "Review shift",
+  "copiaSeguridadCuerpo": "Saves your shift, count and all closings to a JSON file to keep outside the app or move to another phone."
 }

@@ -4,6 +4,7 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/entities/shift.dart';
@@ -25,6 +26,8 @@ class SettingsScreen extends StatefulWidget {
     required this.currencyConfig,
     required this.onClearAllData,
     required this.onSaveCurrency,
+    required this.onExportBackup,
+    required this.onImportBackup,
   });
 
   /// Movimientos del turno actualmente abierto.
@@ -43,6 +46,12 @@ class SettingsScreen extends StatefulWidget {
   /// Guarda una nueva moneda/denominaciones y adapta el turno abierto
   /// (cambio de moneda lo reinicia; mismas monedas remapean el conteo).
   final Future<void> Function(CurrencyConfig config) onSaveCurrency;
+
+  /// Exporta todos los datos locales como JSON (copia de seguridad).
+  final Future<String> Function() onExportBackup;
+
+  /// Importa una copia exportada, reemplazando los datos actuales.
+  final Future<void> Function(String json) onImportBackup;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -132,6 +141,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final List<int> next =
         _config.denominations.where((int d) => d != denomination).toList();
     _applyConfig(_config.copyWith(denominations: next));
+  }
+
+  Future<void> _exportBackup() async {
+    final String json = await widget.onExportBackup();
+    if (!mounted) return;
+    await Share.share(
+      json,
+      subject: AppLocalizations.of(context)!.copiaAsunto,
+    );
+  }
+
+  Future<void> _importBackup() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final String? text = await showDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) => const _ImportBackupDialog(),
+    );
+    if (text == null || !mounted) return;
+    try {
+      await widget.onImportBackup(text);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.copiaInvalida)));
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.copiaImportada)));
+    Navigator.pop(context);
   }
 
   Future<void> _confirmClearAll(BuildContext context) async {
@@ -366,6 +407,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: spaceXl),
+          _sectionTitle(l10n.copiaSeguridadSeccion),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(spaceLg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    l10n.copiaSeguridadCuerpo,
+                    style: const TextStyle(color: mutedColor, fontSize: 13),
+                  ),
+                  const SizedBox(height: spaceMd),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                          ),
+                          onPressed: _exportBackup,
+                          icon: const Icon(Icons.share_outlined),
+                          label: Text(l10n.exportarCopia),
+                        ),
+                      ),
+                      const SizedBox(width: spaceSm),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                          ),
+                          onPressed: _importBackup,
+                          icon: const Icon(Icons.file_upload_outlined),
+                          label: Text(l10n.importarCopia),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: spaceXl),
           _sectionTitle(l10n.eliminarDatosSeccion),
           Card(
             shape: RoundedRectangleBorder(
@@ -549,6 +632,59 @@ class _AddDenominationDialogState extends State<_AddDenominationDialog> {
           child: Text(l10n.cancelar),
         ),
         FilledButton(onPressed: _submit, child: Text(l10n.agregar)),
+      ],
+    );
+  }
+}
+
+/// Diálogo para pegar una copia de seguridad exportada (JSON).
+class _ImportBackupDialog extends StatefulWidget {
+  const _ImportBackupDialog();
+
+  @override
+  State<_ImportBackupDialog> createState() => _ImportBackupDialogState();
+}
+
+class _ImportBackupDialogState extends State<_ImportBackupDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.importarCopiaTitulo),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 4,
+        maxLines: 8,
+        decoration: InputDecoration(
+          labelText: l10n.importarCopia,
+          hintText: l10n.importarCopiaHint,
+          hintStyle: TextStyle(color: mutedColor.withValues(alpha: 0.45)),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancelar),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text(l10n.importar),
+        ),
       ],
     );
   }

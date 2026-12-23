@@ -38,6 +38,8 @@ void main() {
             cleared++;
           },
           onSaveCurrency: (_) async {},
+          onExportBackup: () async => '{}',
+          onImportBackup: (_) async {},
         ),
       ),
     );
@@ -53,7 +55,12 @@ void main() {
     expect(find.text('MONEDA'), findsOneWidget);
     expect(find.text('Cambiar'), findsOneWidget);
 
-    await scrollDown(tester);
+    await tester.scrollUntilVisible(
+      find.text('ACTUALIZACIONES'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('ACTUALIZACIONES'), findsOneWidget);
     expect(find.text('Versión actual'), findsOneWidget);
     expect(find.text('1.0.1'), findsOneWidget);
@@ -73,7 +80,12 @@ void main() {
     tester,
   ) async {
     await pumpSettings(tester);
-    await scrollDown(tester);
+    await tester.scrollUntilVisible(
+      find.text('Buscar actualizaciones'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Buscar actualizaciones'));
     await tester.pumpAndSettle();
     expect(
@@ -98,6 +110,8 @@ void main() {
             cleared++;
           },
           onSaveCurrency: (_) async {},
+          onExportBackup: () async => '{}',
+          onImportBackup: (_) async {},
         ),
       ),
     );

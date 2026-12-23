@@ -186,6 +186,20 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
   }
 
   @override
+  Future<void> restoreEntry(LedgerEntry entry) async {
+    if (entry.amount < 1 || entry.amount > maxAmount) {
+      throw ArgumentError('Monto de movimiento inválido.');
+    }
+    final CurrentShift current = await _readCurrentOrEmpty();
+    if (current.entries.any((LedgerEntry e) => e.id == entry.id)) {
+      return;
+    }
+    await _writeCurrent(
+      current.copyWith(entries: <LedgerEntry>[...current.entries, entry]),
+    );
+  }
+
+  @override
   Future<void> setOpeningFloat(int amount) async {
     _requireMoney(amount, 'Fondo inicial');
     final CurrentShift current = await _readCurrentOrEmpty();
@@ -258,6 +272,77 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
     final List<ShiftSnapshot> remaining =
         history.where((ShiftSnapshot s) => s.id != id).toList();
     await _writeHistory(remaining);
+  }
+
+  @override
+  Future<void> restoreClosing(ShiftSnapshot snapshot) async {
+    _validateSnapshot(snapshot);
+    final List<ShiftSnapshot> history = await _readHistoryOrEmpty();
+    if (history.any((ShiftSnapshot s) => s.id == snapshot.id)) {
+      return;
+    }
+    history.add(snapshot);
+    await _writeHistory(history);
+  }
+
+  @override
+  Future<String> exportBackup() async {
+    final ShiftLoadResult result = await loadState();
+    return jsonEncode(<String, Object?>{
+      'version': 1,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'currencyConfig': result.currencyConfig.toJson(),
+      // El historial se exporta en orden de inserción (el de almacenamiento);
+      // loadState lo devuelve invertido para la UI.
+      'currentShift': result.currentShift.toJson(),
+      'history':
+          result.history.reversed.map((ShiftSnapshot s) => s.toJson()).toList(),
+    });
+  }
+
+  @override
+  Future<void> importBackup(String json) async {
+    final Object? decoded;
+    try {
+      decoded = _normalize(jsonDecode(json));
+    } on FormatException {
+      throw const ShiftStorageException('La copia importada no es válida.');
+    }
+    if (decoded is! Map<String, Object?>) {
+      throw const ShiftStorageException('La copia importada no es válida.');
+    }
+    final Object? rawConfig = decoded['currencyConfig'];
+    final CurrencyConfig config = rawConfig is Map<String, Object?>
+        ? CurrencyConfig.fromJson(rawConfig)
+        : CurrencyConfig.cop;
+    final Object? rawShift = decoded['currentShift'];
+    if (rawShift is! Map<String, Object?>) {
+      throw const ShiftStorageException('La copia importada no es válida.');
+    }
+    final Object? rawHistory = decoded['history'];
+    if (rawHistory is! List<Object?>) {
+      throw const ShiftStorageException('La copia importada no es válida.');
+    }
+    final CurrentShift shift;
+    try {
+      shift = CurrentShift.fromJson(rawShift, fallbackCurrency: config);
+    } on FormatException {
+      throw const ShiftStorageException('La copia importada no es válida.');
+    }
+    final List<ShiftSnapshot> history = <ShiftSnapshot>[];
+    for (final Object? item in rawHistory) {
+      if (item is Map<String, Object?>) {
+        try {
+          history.add(ShiftSnapshot.fromJson(item));
+        } on FormatException {
+          // Cierre individual corrupto: se omite, el resto sigue válido.
+        }
+      }
+    }
+    _validateShift(shift);
+    await _writeConfig(config);
+    await _writeCurrent(shift);
+    await _writeHistory(history);
   }
 
   @override

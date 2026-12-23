@@ -62,6 +62,10 @@ abstract interface class ShiftStorageRepository {
   /// Fija fondo de apertura (opcional, por defecto 0) y persiste.
   Future<void> setOpeningFloat(int amount);
 
+  /// Restaura un movimiento eliminado (deshacer). Sin efecto si su id ya
+  /// está presente en el turno.
+  Future<void> restoreEntry(LedgerEntry entry);
+
   /// Fija el efectivo suelto (unidades menores) y persiste. Si el monto
   /// es > 0, borra el conteo de billetes: ambos métodos son excluyentes
   /// para que el contado nunca sume dos veces.
@@ -80,6 +84,18 @@ abstract interface class ShiftStorageRepository {
 
   /// Elimina un cierre del historial por id y persiste de inmediato.
   Future<void> deleteClosing(int id);
+
+  /// Restaura un cierre eliminado (deshacer). Sin efecto si su id ya está
+  /// en el historial.
+  Future<void> restoreClosing(ShiftSnapshot snapshot);
+
+  /// Exporta turno, historial y moneda configurada como JSON (copia de
+  /// seguridad portátil para compartir/guardar fuera de la app).
+  Future<String> exportBackup();
+
+  /// Importa una copia exportada con [exportBackup], reemplazando los
+  /// datos actuales. JSON inválido -> [ShiftStorageException].
+  Future<void> importBackup(String json);
 
   /// Elimina **todos** los datos guardados en el dispositivo (turno actual,
   /// historial completo y configuración de moneda, que vuelve a COP por

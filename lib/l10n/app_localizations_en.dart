@@ -174,14 +174,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eliminarMovimientoTitulo => 'Delete entry?';
 
   @override
-  String get eliminarMovimientoCuerpo => 'This action cannot be undone.';
+  String get eliminarMovimientoCuerpo =>
+      'This entry will be deleted. You can undo it from the notice.';
 
   @override
   String get eliminarCierreTitulo => 'Delete this closing?';
 
   @override
   String eliminarCierreCuerpo(String fecha) {
-    return 'The closing from $fecha will be removed from history. This action cannot be undone.';
+    return 'The closing from $fecha will be removed from history. You can undo it from the notice.';
   }
 
   @override
@@ -495,4 +496,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firmaCompleta => 'Designed by DevPro Solutions';
+
+  @override
+  String get deshacer => 'Undo';
+
+  @override
+  String get copiaSeguridadSeccion => 'BACKUP';
+
+  @override
+  String get exportarCopia => 'Export backup';
+
+  @override
+  String get importarCopia => 'Import backup';
+
+  @override
+  String get importar => 'Import';
+
+  @override
+  String get importarCopiaTitulo => 'Import backup';
+
+  @override
+  String get importarCopiaHint =>
+      'Paste an exported backup here. It replaces the current shift and history.';
+
+  @override
+  String get copiaImportada => 'Backup imported.';
+
+  @override
+  String get copiaInvalida => 'The pasted backup is not valid.';
+
+  @override
+  String get copiaAsunto => 'Smart Calculator backup';
+
+  @override
+  String get compartirImagen => 'Share image';
+
+  @override
+  String get turnoViejoCuerpo =>
+      'This shift has been open since a previous day.';
+
+  @override
+  String get cerrarYAbrirNuevo => 'Close and start new';
+
+  @override
+  String get revisarTurno => 'Review shift';
+
+  @override
+  String get copiaSeguridadCuerpo =>
+      'Saves your shift, count and all closings to a JSON file to keep outside the app or move to another phone.';
 }
