@@ -406,7 +406,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       createdAt: now,
     );
     await _runMutation(
-      () => _repo.saveClosing(snapshot),
+      () async {
+        await _repo.saveClosing(snapshot);
+        // El turno arranca de cero para lo siguiente: sin fondo, sin
+        // movimientos y sin conteo. Lo cerrado queda en el historial.
+        await _repo.resetCurrentShift();
+      },
       successMessage: _l10n.cierreGuardado,
     );
   }
@@ -1533,11 +1538,7 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
   void initState() {
     super.initState();
     _amountController = TextEditingController();
-    _noteController = TextEditingController(
-      text: widget.kind == EntryKind.sale
-          ? _l10n.ventaRapida
-          : _l10n.compraRapida,
-    );
+    _noteController = TextEditingController();
   }
 
   @override
@@ -1599,7 +1600,13 @@ class _NewEntryDialogState extends State<_NewEntryDialog> {
               controller: _noteController,
               maxLength: 60,
               textInputAction: TextInputAction.done,
-              decoration: InputDecoration(labelText: _l10n.notaOpcional),
+              decoration: InputDecoration(
+                labelText: _l10n.notaOpcional,
+                hintText: widget.kind == EntryKind.sale
+                    ? _l10n.ventaRapida
+                    : _l10n.compraRapida,
+                hintStyle: TextStyle(color: mutedColor.withValues(alpha: 0.45)),
+              ),
             ),
           ],
         ),
