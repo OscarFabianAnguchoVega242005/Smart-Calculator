@@ -231,8 +231,37 @@ String formatClosingSummary(ShiftSnapshot snapshot, AppLocalizations l10n) {
       : '${formatMoney(snapshot.variance, config)}'
           ' (${snapshot.variance > 0 ? l10n.sobra : l10n.falta})';
 
-  // Orden fijo del resumen compartido: base inicial, ventas, contado,
-  // compras y diferencia. Sin desglose de billetes ni efectivo suelto.
+  // Detalle que justifica cada total: movimientos del cierre en orden
+  // cronológico. En cierres viejos (sin movimientos guardados) no hay
+  // líneas de detalle y quedan solo los totales.
+  List<LedgerEntry> ordered(EntryKind kind) {
+    final List<LedgerEntry> list =
+        snapshot.entries.where((LedgerEntry e) => e.kind == kind).toList()
+          ..sort((LedgerEntry a, LedgerEntry b) {
+            final int byTime = a.createdAt.compareTo(b.createdAt);
+            return byTime != 0 ? byTime : a.id.compareTo(b.id);
+          });
+    return list;
+  }
+
+  String entryLabel(LedgerEntry e) {
+    final String note = e.note.trim();
+    if (note.isNotEmpty) return note;
+    return e.kind == EntryKind.sale ? l10n.ventaRapida : l10n.compraRapida;
+  }
+
+  String detailLines(EntryKind kind) => ordered(kind)
+      .map(
+        (LedgerEntry e) =>
+            '• ${entryLabel(e)}: ${formatMoney(e.amount, config)}',
+      )
+      .join('\n');
+
+  // Orden fijo del resumen compartido: base inicial, ventas (con su
+  // detalle), contado, compras (con su detalle) y diferencia. Sin
+  // desglose de billetes ni efectivo suelto.
+  final String salesDetail = detailLines(EntryKind.sale);
+  final String purchasesDetail = detailLines(EntryKind.purchase);
   final StringBuffer buffer = StringBuffer()
     ..writeln(l10n.resumenTitulo)
     ..writeln(date)
@@ -240,9 +269,16 @@ String formatClosingSummary(ShiftSnapshot snapshot, AppLocalizations l10n) {
     ..writeln(
       l10n.resumenFondo(formatMoney(snapshot.openingFloat, config)),
     )
-    ..writeln(l10n.resumenVentas(formatMoney(snapshot.sales, config)))
+    ..writeln(l10n.resumenVentas(formatMoney(snapshot.sales, config)));
+  if (salesDetail.isNotEmpty) {
+    buffer.writeln(salesDetail);
+  }
+  buffer
     ..writeln(l10n.resumenContado(formatMoney(snapshot.counted, config)))
-    ..writeln(l10n.resumenCompras(formatMoney(snapshot.purchases, config)))
-    ..writeln(l10n.resumenDiferencia(difference));
+    ..writeln(l10n.resumenCompras(formatMoney(snapshot.purchases, config)));
+  if (purchasesDetail.isNotEmpty) {
+    buffer.writeln(purchasesDetail);
+  }
+  buffer.writeln(l10n.resumenDiferencia(difference));
   return buffer.toString().trim();
 }

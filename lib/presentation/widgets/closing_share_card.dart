@@ -29,6 +29,47 @@ class ClosingShareCard extends StatelessWidget {
       config.locale,
     ).format(snapshot.createdAt);
 
+    // Movimientos que componen el total, en orden cronológico. Vacío en
+    // cierres viejos sin detalle guardado: quedan solo los totales.
+    List<Widget> detailRows(EntryKind kind) {
+      final List<LedgerEntry> list =
+          snapshot.entries.where((LedgerEntry e) => e.kind == kind).toList()
+            ..sort((LedgerEntry a, LedgerEntry b) {
+              final int byTime = a.createdAt.compareTo(b.createdAt);
+              return byTime != 0 ? byTime : a.id.compareTo(b.id);
+            });
+      return <Widget>[
+        for (final LedgerEntry e in list)
+          Padding(
+            padding: const EdgeInsets.only(
+              left: spaceMd,
+              top: 1,
+              bottom: 1,
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    '• ${e.note.trim().isNotEmpty ? e.note.trim() : kind == EntryKind.sale ? l10n.ventaRapida : l10n.compraRapida}',
+                    style: const TextStyle(color: mutedColor, fontSize: 12),
+                  ),
+                ),
+                Text(
+                  formatMoney(e.amount, config),
+                  style: const TextStyle(
+                    color: mutedColor,
+                    fontSize: 12,
+                    fontFeatures: <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ];
+    }
+
     Widget row(String label, String value, {Color? color, bool bold = false}) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: spaceXs),
@@ -119,8 +160,10 @@ class ClosingShareCard extends StatelessWidget {
           // compras y diferencia. Sin desglose de billetes ni suelto.
           row(l10n.fondoInicial, formatMoney(snapshot.openingFloat, config)),
           row(l10n.ventas, formatMoney(snapshot.sales, config)),
+          ...detailRows(EntryKind.sale),
           row(l10n.contado, formatMoney(snapshot.counted, config)),
           row(l10n.compras, formatMoney(snapshot.purchases, config)),
+          ...detailRows(EntryKind.purchase),
           row(
             l10n.diferencia,
             exact ? l10n.exacto : formatMoney(snapshot.variance, config),

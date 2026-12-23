@@ -583,6 +583,11 @@ class SharedPreferencesShiftRepository implements ShiftStorageRepository {
         throw ArgumentError('Conteo fuera del rango permitido.');
       }
     }
+    for (final LedgerEntry entry in snapshot.entries) {
+      if (entry.amount < 1 || entry.amount > maxAmount) {
+        throw ArgumentError('Movimiento del cierre fuera de rango.');
+      }
+    }
   }
 
   void _requireMoney(int amount, String label) {

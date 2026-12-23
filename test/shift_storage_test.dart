@@ -434,11 +434,11 @@ void main() {
 
   group('Resumen de cierre WhatsApp', () {
     test('incluye etiquetas en español y montos COP', () {
-      // Esperado: 50000 - 2500 = 47500. Contado: 2000 + 5000 + 2×20000
-      // + 500 monedas = 47500 -> diferencia exacta.
+      // Esperado: 50000 + 8000 - 2500 = 55500. Contado: 2000 + 5000
+      // + 2×20000 + 8500 monedas = 55500 -> diferencia exacta.
       final ShiftSnapshot snapshot = CurrentShift(
         openingFloat: 50000,
-        coins: 500,
+        coins: 8500,
         noteCounts: <int, int>{
           2000: 1,
           5000: 1,
@@ -450,10 +450,24 @@ void main() {
         entries: <LedgerEntry>[
           LedgerEntry(
             id: 1,
+            kind: EntryKind.sale,
+            amount: 5000,
+            note: 'Venta mostrador',
+            createdAt: DateTime(2026, 1, 1, 10),
+          ),
+          LedgerEntry(
+            id: 2,
+            kind: EntryKind.sale,
+            amount: 3000,
+            note: '',
+            createdAt: DateTime(2026, 1, 1, 11),
+          ),
+          LedgerEntry(
+            id: 3,
             kind: EntryKind.purchase,
             amount: 2500,
             note: 'Compra',
-            createdAt: DateTime(2026, 1, 1),
+            createdAt: DateTime(2026, 1, 1, 12),
           ),
         ],
       ).toSnapshot(id: 9, createdAt: DateTime(2026, 1, 2, 19, 30));
@@ -467,6 +481,14 @@ void main() {
       expect(summary, contains('Compras:'));
       expect(summary, contains('Diferencia:'));
       expect(summary.contains('Exacto'), isTrue);
+      // Detalle que justifica los totales: cada movimiento con su monto.
+      // La venta sin nota usa la etiqueta por defecto.
+      expect(summary, contains('• Venta mostrador:'));
+      expect(summary, contains('5.000'));
+      expect(summary, contains('• Venta rápida:'));
+      expect(summary, contains('3.000'));
+      expect(summary, contains('• Compra:'));
+      expect(summary, contains('2.500'));
       // Sin desglose de billetes, sin efectivo suelto y sin esperado.
       expect(summary, isNot(contains('Billetes:')));
       expect(summary, isNot(contains('Efectivo esperado:')));
@@ -482,6 +504,36 @@ void main() {
       expect(iVentas, lessThan(iContado));
       expect(iContado, lessThan(iCompras));
       expect(iCompras, lessThan(iDiferencia));
+      // El detalle va bajo su total: ventas entre Ventas y Contado;
+      // compras entre Compras y Diferencia.
+      final int iVentaDetalle = summary.indexOf('• Venta mostrador:');
+      final int iCompraDetalle = summary.indexOf('• Compra:');
+      expect(iVentaDetalle, greaterThan(iVentas));
+      expect(iVentaDetalle, lessThan(iContado));
+      expect(iCompraDetalle, greaterThan(iCompras));
+      expect(iCompraDetalle, lessThan(iDiferencia));
+    });
+
+    test('cierre viejo sin movimientos guardados: solo totales', () {
+      final ShiftSnapshot legacy = ShiftSnapshot(
+        id: 3,
+        createdAt: DateTime(2026, 1, 1, 20),
+        currency: CurrencyConfig.cop,
+        openingFloat: 10000,
+        sales: 4000,
+        purchases: 1000,
+        expected: 13000,
+        counted: 13000,
+        variance: 0,
+        noteCounts: const <int, int>{},
+        coins: 0,
+      );
+      final String summary = formatClosingSummary(legacy, AppLocalizationsEs());
+      expect(summary, contains('Ventas:'));
+      expect(summary, contains('4.000'));
+      expect(summary, contains('Compras:'));
+      expect(summary, contains('1.000'));
+      expect(summary, isNot(contains('•')));
     });
   });
 }

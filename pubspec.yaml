@@ -1,7 +1,7 @@
 name: smart_calculator
 description: Calculadora de turno y conteo de efectivo COP, offline-first. Almacenamiento local en el dispositivo sin base de datos (JSON versionado en shared_preferences).
 publish_to: 'none'
-version: 1.1.2+5
+version: 1.1.3+6
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

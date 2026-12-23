@@ -253,6 +253,7 @@ class ShiftSnapshot {
     required this.variance,
     required this.noteCounts,
     required this.coins,
+    this.entries = const <LedgerEntry>[],
   });
 
   final int id;
@@ -267,6 +268,11 @@ class ShiftSnapshot {
   final Map<int, int> noteCounts;
   final int coins;
 
+  /// Movimientos que componen [sales] y [purchases], para justificar los
+  /// totales al compartir el cierre. Vacío en cierres anteriores a este
+  /// campo (el JSON viejo no lo trae): ahí solo hay totales.
+  final List<LedgerEntry> entries;
+
   Map<String, Object?> toJson() => <String, Object?>{
         'id': id,
         'createdAt': createdAt.toIso8601String(),
@@ -279,6 +285,7 @@ class ShiftSnapshot {
         'variance': variance,
         'noteCounts': encodeNoteCounts(noteCounts, currency.denominations),
         'coins': coins,
+        'entries': entries.map((LedgerEntry e) => e.toJson()).toList(),
       };
 
   factory ShiftSnapshot.fromJson(Map<String, Object?> json) {
@@ -304,6 +311,21 @@ class ShiftSnapshot {
     if (variance.abs() > maxAmount) {
       throw const FormatException('Diferencia fuera de rango.');
     }
+    // El detalle de movimientos es opcional: un cierre viejo no lo trae y
+    // queda solo con totales. Entrada corrupta individual se omite.
+    final List<LedgerEntry> parsedEntries = <LedgerEntry>[];
+    final Object? rawEntries = json['entries'];
+    if (rawEntries is List<Object?>) {
+      for (final Object? item in rawEntries) {
+        if (item is Map<String, Object?>) {
+          try {
+            parsedEntries.add(LedgerEntry.fromJson(item));
+          } on FormatException {
+            // Entrada individual corrupta: se omite, el resto sigue válido.
+          }
+        }
+      }
+    }
     return ShiftSnapshot(
       id: idValue,
       createdAt: DateTime.parse(createdValue),
@@ -320,6 +342,7 @@ class ShiftSnapshot {
         currency.denominations,
       ),
       coins: _sanitizeMoney(_field(json, 'coins', 'coinsCop')),
+      entries: parsedEntries,
     );
   }
 }
@@ -404,6 +427,7 @@ class CurrentShift {
       variance: variance,
       noteCounts: Map<int, int>.from(noteCounts),
       coins: coins,
+      entries: List<LedgerEntry>.from(entries),
     );
   }
 
